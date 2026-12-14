@@ -1,4 +1,4 @@
-# Home dashboard
+# Home Manager
 
 A phone-first family planner: calendar, to-dos, meals and an 8-week menu, food on hand, shopping lists by store, chores and homeschool.
 
