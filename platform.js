@@ -134,7 +134,9 @@ async function autoCheck(){const day=864e5,since=Date.now()-B.last;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&B.auto&&hasTok('Drive')&&changedSince()&&Date.now()-B.last>36e5)driveBackup().catch(()=>{})});
 addEventListener('load',()=>setTimeout(autoCheck,2500));
 
-window.HOME_PLATFORM={card};
+window.HOME_PLATFORM={card,
+  driveOn:()=>!!(B.auto&&B.last&&!B.err),driveErr:()=>B.err||'',
+  linkDrive:async()=>{B.auto=true;saveB();try{await driveBackup();return 'Google Drive linked. Backups save there automatically.'}catch(e){B.err=(e&&e.message)||'Could not reach Google Drive';saveB();return B.err}}};
 window.claude={use:async n=>n=='mcp'&&C.googleClientId?mcpApi:null};
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 })();
