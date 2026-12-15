@@ -1,5 +1,5 @@
 /* Offline support: keeps the app itself on the phone. Shared data is kept offline by Firebase. */
-const V='home-v3',SHELL=['./','./index.html','./config.js','./platform.js','./qrcode.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const V='home-v4',SHELL=['./','./index.html','./config.js','./platform.js','./qrcode.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{if(e.request.method!='GET')return;const u=new URL(e.request.url),mine=u.origin==location.origin;
