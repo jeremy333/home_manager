@@ -134,9 +134,20 @@ async function autoCheck(){const day=864e5,since=Date.now()-B.last;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&B.auto&&hasTok('Drive')&&changedSince()&&Date.now()-B.last>36e5)driveBackup().catch(()=>{})});
 addEventListener('load',()=>setTimeout(autoCheck,2500));
 
+
+/* ---------- voice: the phone's own speech recognition ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const dictApi=SR?(()=>{let rec=null,hp=()=>{},hf=()=>{},hs=()=>{};return{onPartial:f=>{hp=f},onFinal:f=>{hf=f},onState:f=>{hs=f},
+  start(){try{rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=false;
+    rec.onresult=e=>{let part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)hf({text:r[0].transcript});else part+=r[0].transcript}if(part)hp({text:part})};
+    rec.onerror=e=>{if(/not-allowed|service-not-allowed/.test(e.error))alertBar('Microphone not allowed. Allow it for this app in your phone settings, or type instead.')};
+    rec.onend=()=>hs({state:'idle',reason:'stopped'});rec.start();hs({state:'listening'});return Promise.resolve()}catch(err){return Promise.reject({code:'failed'})}},
+  stop(){try{if(rec)rec.stop()}catch(e){}return Promise.resolve()}}})():null;
+function alertBar(t){const el=document.getElementById('toast');if(el){el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),4000)}}
+
 window.HOME_PLATFORM={card,
   driveOn:()=>!!(B.auto&&B.last&&!B.err),driveErr:()=>B.err||'',
   linkDrive:async()=>{B.auto=true;saveB();try{await driveBackup();return 'Google Drive linked. Backups save there automatically.'}catch(e){B.err=(e&&e.message)||'Could not reach Google Drive';saveB();return B.err}}};
-window.claude={use:async n=>n=='mcp'&&C.googleClientId?mcpApi:null};
+window.claude={use:async n=>n=='dictation'?dictApi:(n=='mcp'&&C.googleClientId?mcpApi:null)};
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 })();

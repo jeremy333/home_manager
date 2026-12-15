@@ -37,7 +37,7 @@ header h1{font-size:24px}
 .hb{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:light-dark(rgba(255,255,255,.6),rgba(0,0,0,.25));color:var(--bink)}
 .hb svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<header><div class="hr"><div class="ht"><h1 id="htitle">Today</h1><span id="hday"></span></div><span id="sync">…</span><a href="#more" class="hb" data-a="more" data-k="accounts" aria-label="My email and calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a><a href="#more" class="hb" data-a="more" data-k="data" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg></a></div><div id="addbar"></div></header>
+<header><div class="hr"><div class="ht"><h1 id="htitle">Today</h1><span id="hday"></span></div><span id="sync">…</span></div><div id="addbar"></div></header>
 
 <style>
 #addbar{padding:8px 0 0}
@@ -52,6 +52,9 @@ header .chip{background:light-dark(rgba(255,255,255,.55),rgba(0,0,0,.2));border-
 header .chip.on{background:var(--acc);color:var(--onacc)}
 #addbar select{width:auto;max-width:7.5em}
 #addbar .prev:empty{display:none}
+.mic{min-width:46px;padding:0;display:grid;place-items:center;border-radius:12px;background:light-dark(#fff,#1b1518);border-color:transparent;color:var(--acc)}
+.mic.on{background:var(--acc);color:var(--onacc);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.6}}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .tile{background:var(--card);border-radius:14px;padding:8px 10px;text-decoration:none;color:var(--ink);display:grid;align-content:start;gap:0;min-height:68px;font-weight:400}
 .tile.w2{grid-column:span 2}
@@ -614,6 +617,39 @@ A.mAll=()=>{const l=mailSugs();l.forEach(keepMail);saveMe({inbox:[]});toast(l.le
 A.mNone=()=>saveMe({inbox:[]});
 A.scanNow=()=>scanMail(true);
 
+
+/* ---------- voice: speak to add ---------- */
+let dict=null,listening=false,heard='';
+(async()=>{try{if(window.claude&&window.claude.use){dict=await window.claude.use('dictation');if(dict){
+  dict.onPartial(({text})=>{const i=$('#addbar input[name=v]');if(i)i.value=(heard+' '+text).trim()});
+  dict.onFinal(({text})=>{heard=(heard+' '+text).trim();const i=$('#addbar input[name=v]');if(i)i.value=heard});
+  dict.onState(({state})=>{const was=listening;listening=state=='listening';if(was&&!listening){const t=heard;heard='';renderBar();if(t)voiceCommand(t)}else if(listening!=was)renderBar()});
+  renderBar()}}}catch(e){dict=null}})();
+A.mic=()=>{if(!dict)return toast('Voice is not available on this device');if(listening){dict.stop().catch(()=>{});return}
+  heard='';const p=dict.start();listening=true;renderBar();toast('Listening… say what to add');
+  Promise.resolve(p).catch(e=>{listening=false;renderBar();toast(e&&e.code=='not_granted'?'Microphone not allowed. Type instead, or allow the mic in your phone settings.':'Could not start listening. Tap the mic to try again.')})};
+const say=(heardText,did)=>{const q=$('#qap');if(q)q.textContent='Heard: "'+heardText+'"';toast(did)};
+function voiceCommand(raw){const t=raw.trim().replace(/[.!?]+$/,'');if(!t)return;const c=cfg(),items=s=>s.split(/\s*(?:,|\band\b|\bplus\b|\balso\b)\s*/i).map(x=>x.trim()).filter(Boolean);
+  const findStore=n=>{n=n.toLowerCase().replace(/\b(the|my|shopping|grocery|groceries|list)\b/g,' ').replace(/\s+/g,' ').trim();if(!n)return '';return c.stores.find(s=>s.toLowerCase()==n)||c.stores.find(s=>s.toLowerCase().includes(n)||n.includes(s.toLowerCase()))||null};
+  const inp=$('#addbar input[name=v]');const clear=()=>{if(inp)inp.value=''};
+  const shopTo=(list,store)=>{let n=0;list.forEach(x=>{if(addShop(x,store,''))n++});lastStore=store;clear();renderBar();say(t,n?'Added '+list.join(', ')+' to '+store:'Already on the list')};
+  const todo=s=>{const p=parseQuick(s);put('todos',{title:(p.date?p.title:s).replace(/^\w/,m=>m.toUpperCase()),due:p.date||'',who:'Anyone',group:'',done:false});clear();say(t,'To-do added'+(p.date?' for '+fmtD(p.date):''))};
+  const event=s=>{const p=parseQuick(s),e=put('events',{title:p.title||s,date:p.date||today(),time:p.time||'',repeat:p.repeat,until:''});lastAdd=e.id;openEv=e.id;clear();say(t,'On the calendar: '+e.title+', '+fmtD(e.date)+(e.time?' '+fmtT(e.time):''))};
+  let m=t.match(/^(?:please\s+)?(?:add|put)\s+(.+?)\s+(?:to|on|onto|in)\s+(?:the\s+|my\s+|our\s+)?(.+?)$/i);
+  if(m){const what=m[1],where=m[2].toLowerCase();
+    if(/\bto.?do|task/.test(where))return todo(what);
+    if(/calendar|schedule/.test(where))return event(what);
+    if(/freezer|pantry|food|inventory/.test(where)){items(what).forEach(x=>{const[q,nm]=numFirst(x.replace(/^(a|an|one)\s+/i,'1 '));addFood(nm,/pantry/.test(where)?'Pantry':'Meat',q)});clear();return say(t,'Added to food on hand')}
+    const st=findStore(where);if(st)return shopTo(items(what),st);
+    if(st==='' )return shopTo(items(what),lastStore&&c.stores.includes(lastStore)?lastStore:c.stores[0])}
+  if((m=t.match(/^(?:to.?do|todo|task|remind me to|i need to|don'?t forget to|remember to)\s*[:,]?\s+(.+)$/i)))return todo(m[1]);
+  if((m=t.match(/^(?:schedule|calendar|appointment|add event|event)\s*[:,]?\s+(.+)$/i)))return event(m[1]);
+  if((m=t.match(/^(breakfast|lunch|supper|dinner)\s+(today|tonight|tomorrow)?\s*(?:is|will be|:)?\s*(.+)$/i))){const sl=/breakfast/i.test(m[1])?'Breakfast':/lunch/i.test(m[1])?'Lunch':'Dinner',d=/tomorrow/i.test(m[2]||'')?add(today(),1):today(),r=L('recipes').find(z=>z.title.toLowerCase()==m[3].toLowerCase());put('meals',{date:d,slot:sl,title:r?r.title:m[3],recipeId:r?r.id:'',meatId:'',meatQty:0,vegId:'',side:'',cooked:false});clear();return say(t,SLN(sl)+' planned for '+fmtD(d))}
+  if((m=t.match(/^(?:we need|we're out of|we are out of|buy|pick up|get)\s+(.+?)(?:\s+(?:at|from)\s+(.+))?$/i))){const st=m[2]&&findStore(m[2]);return shopTo(items(m[1]),st||(lastStore&&c.stores.includes(lastStore)?lastStore:c.stores[0]))}
+  const k=kindNow();if(k=='shop'){const xe=$('#addbar select[name=x]');return shopTo(items(t),xe?xe.value:c.stores[0])}
+  if(k=='todo')return todo(t);
+  if(inp){inp.value=t;inp.focus()}say(t,'Check it, then tap Add')}
+
 /* ---------- quick-add bar at the top of every page ---------- */
 const KINDS=[['shop','Shopping'],['todo','To-do'],['event','Calendar'],['meal','Meal'],['food','Food'],['recipe','Recipe'],['chore','Chore']];
 const PH={shop:'Item, e.g. 2 gal milk',todo:'What needs doing',event:'e.g. Piano lesson Tue 3pm',meal:'e.g. Pancakes or Pot roast',food:'e.g. 4 ground beef or 12 green beans',recipe:'Recipe name',chore:'e.g. Sweep the porch'};
@@ -625,7 +661,7 @@ function renderBar(){const k=kindNow(),c=cfg();let x='';
   if(k=='chore')x=`<select name="x" aria-label="Area">${opts(c.choreCats,c.choreCats[0])}</select>`;
   if(k=='food')x=`<select name="x" aria-label="Kind">${FK.map(f=>`<option value="${f}">${esc(NM('food.'+f,f))}</option>`).join('')}</select>`;
   if(k=='todo')x='<input type="date" name="x" aria-label="Due date" style="width:auto">';
-  $('#addbar').innerHTML=`<div class="abw"><div class="chips">${KINDS.map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row" style="flex-wrap:nowrap"><input class="grow" name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
+  $('#addbar').innerHTML=`<div class="abw"><div class="chips">${KINDS.map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row" style="flex-wrap:nowrap"><input class="grow" name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}${dict?`<button type="button" class="mic${listening?' on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Speak'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
   lastEv()}
 function lastEv(){const le=$('#lastev');if(le)le.innerHTML=kindNow()=='event'&&lastAdd&&S.events[lastAdd]?evRow(S.events[lastAdd]):''}
 A.kind=({k})=>{addKind=k;renderBar();const i=$('#addbar input[name=v]');if(i)i.focus()};
