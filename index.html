@@ -243,7 +243,7 @@ let armed=null;function sure(k){if(armed==k){armed=null;return true}armed=k;toas
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 
 /* ---------- pieces ---------- */
-let view='today',wk=0,mtab='plan',more='chores',openEv=null,lastAdd=null,mealFormD=null,lastStore=null;
+let view='today',wk=0,mtab='plan',more='chores',openEv=null,lastAdd=null,mealFormD=null,lastStore=null,shopView='';
 const card=(h,b,x='')=>`<section class="card"><h2>${h}${x?`<span class="mut">${x}</span>`:''}</h2>${b}</section>`;
 const opts=(a,sel)=>a.map(v=>`<option${v==sel?' selected':''}>${esc(v)}</option>`).join('');
 const gopts=sel=>'<option value="">No group</option>'+L('groups').sort(by('name')).map(g=>`<option value="${esc(g.id)}"${g.id==sel?' selected':''}>${esc(g.name)}</option>`).join('');
@@ -279,7 +279,7 @@ V.today=()=>{const d=today(),ev=evOn(d),ml=L('meals').filter(m=>m.date==d),td=L(
   +card('To-dos due',td.length?td.map(todoRow).join(''):'<p class="mut">Nothing due today.</p>','<a href="#todos">All</a>')
   +card('Chores',ch.length?ch.map(c=>choreRow(c,d)).join(''):'<p class="mut">No chores due. <a href="#more" data-a="more" data-k="chores">Set up chores</a></p>')
   +(sc.length?card('School today',sc.map(schoolRow).join('')):'')
-  +lowCard()};
+  +lowCard()+`<p style="text-align:center;margin:6px 0 14px"><a href="#more" data-a="more" data-k="ideas">💡 Request a feature</a></p>`};
 const tiles=()=>{const d=today(),ev=evOn(d).length+gList(d).length,td=L('todos').filter(t=>!t.done&&t.due&&t.due<=d).length,ml=L('meals').filter(m=>m.date==d),sup=ml.find(m=>m.slot=='Dinner')||ml[0],sh=L('shop').filter(s=>!s.done).length,mr=meatRows(),pr=pantryRows(),ch=L('chores').filter(c=>choreDue(c,d)&&c.doneOn!=d).length,sc=L('school').filter(a=>a.date==d&&!a.done).length,ml2=mr.filter(r=>r.low).length,pl=pr.filter(r=>r.low).length;
   const TI={"sup":'<path d="M4 11h16a8 8 0 0 1-16 0zM2 11h20M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>', "cal":'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', "todo":'<path d="M4 7l2 2 4-4M4 15l2 2 4-4M13 8h8M13 16h8"/>', "shop":'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>', "food":'<path d="M7 3h10v4H7zM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 12h6"/>', "chore":'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>', "school":'<path d="M4 6l8-3 8 3-8 3zM7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/>', "mail":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'},lowN=lowList().length,on=cfg().tiles;
   const t=[['sup','meals','plan',SLN('Dinner'),sup?sup.title:'Not planned',''],['cal','calendar','','Today',ev,''],['todo','todos','','To-dos',td,''],['shop','shop','','Shop',sh,''],['food','meals','food','Food',mr.reduce((s,r)=>s+(+r.qty||0),0)+pr.reduce((s,r)=>s+(+r.qty||0),0),lowN?lowN+' low':''],['chore','more','chores','Chores',ch,''],['school','more','school','School',sc,'']].filter(x=>on.includes(x[0]));
@@ -313,12 +313,15 @@ M.meat=()=>{const rows=meatRows(),locs=[...new Set([...cfg().locs,...rows.map(r=
   +`<details class="card"${rows.length?'':' open'}><summary>Add meat to the freezer</summary><form data-f="meat" style="display:grid;gap:8px"><input name="cut" placeholder="Cut, e.g. Ground beef" required list="cuts" aria-label="Cut"><datalist id="cuts">${['Ground beef','Steaks','Beef roast','Chicken breasts','Whole chicken','Chicken thighs','Pork chops','Pork roast','Sausage','Bacon','Ham','Venison'].map(c=>`<option>${c}</option>`).join('')}</datalist><div class="row"><label class="grow">Packages<input type="number" name="qty" min="0" step="1" value="1"></label><label class="grow">Lb each<input type="number" name="lbs" min="0" step="0.25"></label><label class="grow">Low at<input type="number" name="low" min="0" step="1" value="1"></label></div><div class="row"><label class="grow">Where<select name="loc">${opts(locs,locs[0])}</select></label><label class="grow">Packed<input type="date" name="packed" value="${today()}"></label></div><button class="pri">Add to inventory</button></form></details>`};
 
 V.shop=()=>{const c=cfg(),it=L('shop'),st=[...new Set([...c.stores,...it.map(i=>i.store).filter(Boolean)])],open=it.filter(i=>!i.done).length;
-  return lowCard()+sugCard(st)
-  +st.map(s=>{const rs=it.filter(i=>i.store==s).sort((a,b)=>(a.done-b.done)||by('name')(a,b));return rs.length?card(esc(s),rs.map(i=>`<div class="item${i.done?' done':''}">${chk(i.done,'shopChk',i.id)}<span class="t">${esc(i.name)}${i.src?` <span class="mut">· ${esc(i.src)}</span>`:''}</span><button class="x" data-a="shopDel" data-id="${esc(i.id)}" aria-label="Delete">✕</button></div>`).join(''),rs.filter(i=>!i.done).length+' left'):''}).join('')
-  +(it.length?`<div class="row" style="margin-bottom:14px"><span class="grow mut">${open} to get</span><button data-a="shopClear">Clear checked</button></div>`:'<p class="mut">The list is empty. Use the Shopping bar at the top to add items.</p>')
+  if(shopView&&!st.includes(shopView))shopView='';const cnt=s=>it.filter(i=>!i.done&&i.store==s).length;
+  return `<div class="seg" role="tablist" aria-label="Stores"><button class="${shopView?'':'on'}" data-a="shopV" data-k="">All (${open})</button>${st.map(s=>`<button class="${shopView==s?'on':''}" data-a="shopV" data-k="${esc(s)}">${esc(s)} (${cnt(s)})</button>`).join('')}</div>`
+  +(shopView?'':lowCard()+sugCard(st))
+  +(shopView&&!it.some(i=>i.store==shopView)?`<p class="mut">Nothing on the ${esc(shopView)} list.</p>`:'')
+  +st.filter(s=>!shopView||s==shopView).map(s=>{const rs=it.filter(i=>i.store==s).sort((a,b)=>(a.done-b.done)||by('name')(a,b));return rs.length?card(esc(s),rs.map(i=>`<div class="item${i.done?' done':''}">${chk(i.done,'shopChk',i.id)}<span class="t">${esc(i.name)}${i.src?` <span class="mut">· ${esc(i.src)}</span>`:''}</span><button class="x" data-a="shopDel" data-id="${esc(i.id)}" aria-label="Delete">✕</button></div>`).join(''),rs.filter(i=>!i.done).length+' left'):''}).join('')
+  +(it.length?`<div class="row" style="margin-bottom:14px"><span class="grow mut">${shopView?cnt(shopView)+' to get at '+esc(shopView):open+' to get'}</span><button data-a="shopClear">Clear checked</button></div>`:'<p class="mut">The list is empty. Use the Shopping bar at the top to add items.</p>')
   +`<details class="card"><summary>Your stores</summary>${c.stores.map((s,i)=>`<form data-f="storeRen" data-i="${i}" class="item" style="gap:6px"><input class="grow" name="n" value="${esc(s)}" aria-label="Store name"><button>Rename</button>${i?`<button type="button" class="x" data-a="storeUp" data-i="${i}" aria-label="Move up">↑</button>`:''}<button type="button" class="x" data-a="storeDel" data-i="${i}" aria-label="Remove store">✕</button></form>`).join('')}<form data-f="store" class="row" style="margin:8px 0"><input class="grow" name="s" placeholder="Add a store, e.g. Aldi" required aria-label="New store"><button>Add</button></form><p class="note">Type a new name and tap Rename; items on the list move with it. The order here is the order on the list.</p></details>`};
 
-V.more=()=>`<div class="seg">${[['accounts','My calendar'],['chores','Chores'],['school','School'],['groups','Commitments'],['budget','Budget'],['data','Data and settings']].map(([k,n])=>`<button class="${more==k?'on':''}" data-a="more" data-k="${k}">${n}</button>`).join('')}</div>`+X[more]();
+V.more=()=>`<div class="seg">${[['accounts','My calendar'],['chores','Chores'],['school','School'],['groups','Commitments'],['budget','Budget'],['data','Data and settings'],['ideas','Request a feature']].map(([k,n])=>`<button class="${more==k?'on':''}" data-a="more" data-k="${k}">${n}</button>`).join('')}</div>`+X[more]();
 const stat=v=>v==null?'<span class="mut">Not checked yet</span>':v===true?'<span class="tag" style="background:var(--ok);color:#fff">Connected</span>':`<span class="mut">${esc(v)}</span>`;
 X.accounts=()=>{const p=mp(),sel=p.cals.length?p.cals:['primary'];if(!(window.HOME_CONFIG||{}).googleClientId)return card('Calendar','<p style="margin-top:0">Google Calendar and Drive aren\'t switched on for this app yet. Whoever set up the app turns them on once by adding a Google client ID (see the setup steps). Everything else works without them.</p>');
   return `<section class="card"><h2>Your calendar</h2><p style="margin-top:0">${meName?'Signed in as <strong>'+esc(meName)+'</strong>. ':''}These settings are yours alone: each person links their own Google Calendar.</p></section>`
@@ -361,6 +364,14 @@ X.school=()=>{const c=cfg();if(!c.kids.length)return card('Homeschool',"<p>Add y
 X.groups=()=>L('groups').sort(by('name')).map(g=>{const d=today(),ev=[];for(let i=0;i<150&&ev.length<4;i++){const x=add(d,i);evOn(x).filter(e=>e.group==g.id).forEach(e=>{if(ev.length<4)ev.push([x,e])})}const td=L('todos').filter(t=>t.group==g.id&&!t.done);
   return `<section class="card"><h2>${esc(g.name)}<button class="x" data-a="grpDel" data-id="${esc(g.id)}" aria-label="Delete commitment">✕</button></h2>${g.notes?`<p style="white-space:pre-wrap;margin-top:0">${esc(g.notes)}</p>`:''}<h3>Coming up</h3>${ev.length?ev.map(([x,e])=>`<div class="item"><span class="mut" style="width:6.5em;flex:none">${esc(fmtD(x))}</span><span class="t">${esc(e.title)}${e.time?' · '+fmtT(e.time):''}</span></div>`).join(''):'<p class="mut">No dates yet. Add them from Calendar and pick this group.</p>'}<h3>Tasks</h3>${td.length?td.map(todoRow).join(''):'<p class="mut">No open tasks.</p>'}<form data-f="grpTodo" data-g="${esc(g.id)}" class="row" style="margin-top:8px"><input class="grow" name="title" placeholder="Add a task" required aria-label="New task"><input type="date" name="due" style="flex:0 1 10em" aria-label="Due"><button>Add</button></form><details><summary>Edit notes</summary><form data-f="grpNote" data-g="${esc(g.id)}" style="display:grid;gap:8px;margin-bottom:8px"><textarea name="notes" rows="4" aria-label="Notes">${esc(g.notes||'')}</textarea><button>Save notes</button></form></details></section>`}).join('')
   +`<section class="card"><h2>Add a commitment</h2><form data-f="grp" class="row"><input class="grow" name="name" placeholder="e.g. Church, Sunday school" required aria-label="Commitment name"><button class="pri">Add</button></form></section>`;
+const REQF={url:'https://docs.google.com/forms/d/e/1FAIpQLSfW4lAroEO4EXnpW8aO6a3lDsP-WwkwqP1DG4cmyjAUC8QFJQ/formResponse',view:'https://docs.google.com/forms/d/e/1FAIpQLSfW4lAroEO4EXnpW8aO6a3lDsP-WwkwqP1DG4cmyjAUC8QFJQ/viewform',app:'entry.1920945428',text:'entry.1489745549',from:'entry.1511385694',name:'Home Manager'};
+let reqDraft='',reqBase='',micMode='bar';
+X.ideas=()=>{const p=mp(),sent=p.reqSent||[],on=listening&&micMode=='req';
+  return card('Request a feature',`<p class="note" style="margin-top:0">Tell Jeremy what you'd like the app to do or what isn't working. Tap the mic and talk, or type. Tap Send when it reads right.</p>
+  ${dict?`<p style="text-align:center;margin:6px 0 12px"><button type="button" class="mic${on?' on':''}" data-a="reqMic" style="width:72px;height:72px;border-radius:50%;margin:0 auto;border:1px solid var(--line)" aria-label="${on?'Stop recording':'Record your request'}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><br><span class="mut">${on?'Listening… tap to stop':'Tap to talk'}</span></p>`:''}
+  <form data-f="req" style="display:grid;gap:8px"><textarea name="t" id="reqt" rows="5" placeholder="e.g. Let me sort the shopping list by aisle" aria-label="Your request">${esc(reqDraft)}</textarea>
+  <label>Your name<input name="who" value="${esc(p.reqFrom||meName||'')}" autocomplete="name"></label><button class="pri">Send request</button></form>`)
+  +(sent.length?card('Sent',sent.slice(0,10).map(r=>`<div class="item"><span class="t">${esc(r.t)}<br><span class="mut">${esc(new Date(r.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span></span></div>`).join('')):'')};
 X.budget=()=>card('Budget (YNAB)',"<p>This version can't read YNAB yet. It needs a YNAB access token added to the app.</p><p>Once a token is added, the app can show what's left in categories like Groceries right on Today.</p><p class=\"note\">Planned, not built.</p>");
 X.data=()=>{const c=cfg(),j=a=>esc(a.join(', '));
   return namesCard()+`<section class="card"><h2>People and lists</h2><form data-f="cfg" style="display:grid;gap:10px"><div><strong>Cards on Today</strong><div class="chips wrap" style="margin-top:6px">${TILES.map(([k,n])=>`<label class="chip${c.tiles.includes(k)?' on':''}" style="display:flex;align-items:center;gap:6px;font-size:15px"><input type="checkbox" name="tiles" value="${k}" style="width:20px;min-height:20px"${c.tiles.includes(k)?' checked':''}>${n}</label>`).join('')}</div></div><label>Grown-ups<input name="people" value="${j(c.people)}"></label><label>Children<input name="kids" value="${j(c.kids)}" placeholder="Names, separated by commas"></label><label>Stores<input name="stores" value="${j(c.stores)}"></label><label>School subjects<input name="subjects" value="${j(c.subjects)}"></label><label>Freezers<input name="locs" value="${j(c.locs)}"></label><label>Chore areas<input name="cats" value="${j(c.choreCats)}"></label><button class="pri">Save</button></form></section>`
@@ -369,6 +380,14 @@ X.data=()=>{const c=cfg(),j=a=>esc(a.join(', '));
 
 /* ---------- actions ---------- */
 const A={},F={},fd=f=>Object.fromEntries(new FormData(f));
+A.reqMic=()=>{if(!dict)return toast('Voice is not available on this device');if(listening){dict.stop().catch(()=>{});return}
+  const ta=$('#reqt');reqBase=ta?ta.value.trim():reqDraft;heard='';micMode='req';const p=dict.start();listening=true;render(true);
+  Promise.resolve(p).catch(e=>{listening=false;micMode='bar';render(true);toast(e&&e.code=='not_granted'?'Microphone not allowed. Type instead, or allow the mic in your phone settings.':'Could not start listening. Tap the mic to try again.')})};
+F.req=async f=>{const v=fd(f),t=(v.t||'').trim(),who=(v.who||'').trim();if(!t)return toast('Say or type your request first');
+  const body=new URLSearchParams({[REQF.app]:REQF.name,[REQF.text]:t,[REQF.from]:who||'(no name)'});
+  try{await fetch(REQF.url,{method:'POST',mode:'no-cors',body});reqDraft='';saveMe({reqFrom:who,reqSent:[{t,at:Date.now()},...(mp().reqSent||[])].slice(0,30)});toast('Sent. Thank you!')}
+  catch(e){reqDraft=t;try{window.open(REQF.view+'?usp=pp_url&'+body.toString(),'_blank')}catch(x){}toast("Couldn't send from here. Opened the request form instead.")}};
+document.addEventListener('input',e=>{if(e.target&&e.target.id=='reqt')reqDraft=e.target.value});
 A.wk=({n})=>{wk+=+n;render(true)};
 A.ccat=({k})=>{choreCat=k;render(true)};
 A.catEdit=()=>{catEdit=!catEdit;catRenI=null;render(true)};
@@ -555,6 +574,7 @@ const setStores=a=>{put("meta",Object.assign(cfg(),{stores:a.length?a:DEF.stores
 F.storeRen=f=>{const i=+f.dataset.i,a=[...cfg().stores],old=a[i],n=fd(f).n.trim();if(!n||n==old)return;if(a.includes(n))return toast('There is already a store with that name');a[i]=n;
   L('shop').filter(x=>x.store==old).forEach(x=>put('shop',Object.assign({},x,{store:n}),true));L('buys').filter(x=>x.store==old).forEach(x=>put('buys',Object.assign({},x,{store:n}),true));L('recipes').filter(x=>x.store==old).forEach(x=>put('recipes',Object.assign({},x,{store:n}),true));
   if(lastStore==old)lastStore=n;if(sugStore==old)sugStore=n;setStores(a);toast('Renamed to '+n)};
+A.shopV=({k})=>{shopView=k||'';if(k){lastStore=k;renderBar()}render(true);setTimeout(()=>{const b=$('.seg button.on');if(b)b.scrollIntoView({inline:'center',block:'nearest'})},30)};
 F.store=f=>{const s=fd(f).s.trim(),a=cfg().stores;if(s&&!a.includes(s))setStores([...a,s])};
 A.storeDel=({i})=>{if(sure('s'+i))setStores(cfg().stores.filter((x,j)=>j!=+i))};
 A.storeUp=({i})=>{const a=[...cfg().stores];i=+i;[a[i-1],a[i]]=[a[i],a[i-1]];setStores(a)};
@@ -618,9 +638,9 @@ A.scanNow=()=>scanMail(true);
 /* ---------- voice: speak to add ---------- */
 let dict=null,listening=false,heard='';
 (async()=>{try{if(window.claude&&window.claude.use){dict=await window.claude.use('dictation');if(dict){
-  dict.onPartial(({text})=>{const i=$('#addbar input[name=v]');if(i)i.value=(heard+' '+text).trim()});
-  dict.onFinal(({text})=>{heard=(heard+' '+text).trim();const i=$('#addbar input[name=v]');if(i)i.value=heard});
-  dict.onState(({state})=>{const was=listening;listening=state=='listening';if(was&&!listening){const t=heard;heard='';renderBar();if(t)voiceCommand(t)}else if(listening!=was)renderBar()});
+  dict.onPartial(({text})=>{if(micMode=='req'){const a=$('#reqt');if(a)a.value=(reqBase+' '+heard+' '+text).trim();return}const i=$('#addbar input[name=v]');if(i)i.value=(heard+' '+text).trim()});
+  dict.onFinal(({text})=>{heard=(heard+' '+text).trim();if(micMode=='req'){const a=$('#reqt');if(a)a.value=(reqBase+' '+heard).trim();return}const i=$('#addbar input[name=v]');if(i)i.value=heard});
+  dict.onState(({state})=>{const was=listening;listening=state=='listening';if(was&&!listening){const t=heard;heard='';if(micMode=='req'){micMode='bar';reqDraft=(reqBase+' '+t).trim();renderBar();render(true);return}renderBar();if(t)voiceCommand(t)}else if(listening!=was)renderBar()});
   renderBar()}}}catch(e){dict=null}})();
 A.mic=()=>{if(!dict)return toast('Voice is not available on this device');if(listening){dict.stop().catch(()=>{});return}
   heard='';const p=dict.start();listening=true;renderBar();toast('Listening… say what to add');
@@ -632,6 +652,11 @@ function voiceCommand(raw){const t=raw.trim().replace(/[.!?]+$/,'');if(!t)return
   const shopTo=(list,store)=>{let n=0;list.forEach(x=>{if(addShop(x,store,''))n++});lastStore=store;clear();renderBar();say(t,n?'Added '+list.join(', ')+' to '+store:'Already on the list')};
   const todo=s=>{const p=parseQuick(s);put('todos',{title:(p.date?p.title:s).replace(/^\w/,m=>m.toUpperCase()),due:p.date||'',who:'Anyone',group:'',done:false});clear();say(t,'To-do added'+(p.date?' for '+fmtD(p.date):''))};
   const event=s=>{const p=parseQuick(s),e=put('events',{title:p.title||s,date:p.date||today(),time:p.time||'',repeat:p.repeat,until:''});lastAdd=e.id;openEv=e.id;clear();say(t,'On the calendar: '+e.title+', '+fmtD(e.date)+(e.time?' '+fmtT(e.time):''))};
+  if(/\bamazon\b/i.test(t)&&!/\b(to.?do|task|remind|calendar|schedule|appointment)\b/i.test(t)){
+    let st=c.stores.find(s=>/amazon/i.test(s));if(!st){st='Amazon';setStores([...c.stores,st])}
+    let w=t.replace(/\b(?:to|on|onto|in|from|at|off|for)\s+(?:the\s+|my\s+|our\s+)?amazon(?:\s+(?:shopping\s+)?list)?\b/ig,' ').replace(/\bamazon(?:\s+(?:shopping\s+)?list)?\b/ig,' ')
+      .replace(/^\s*(?:please\s+)?(?:add|put|order|buy|get|pick up|we need|we're out of|we are out of|i need)\s+/i,'').replace(/\s+/g,' ').trim().replace(/[,\s]+$/,'');
+    if(w)return shopTo(items(w),st)}
   let m=t.match(/^(?:please\s+)?(?:add|put)\s+(.+?)\s+(?:to|on|onto|in)\s+(?:the\s+|my\s+|our\s+)?(.+?)$/i);
   if(m){const what=m[1],where=m[2].toLowerCase();
     if(/\bto.?do|task/.test(where))return todo(what);
