@@ -1,7 +1,7 @@
 /* Home dashboard, GitHub version.
    Data stays on this phone (inside the installed app). Backups go to the person's own Google Drive
    automatically, or as a file they can send to Dropbox, Drive or anywhere with one tap.
-   Google Calendar and Gmail use each person's own Google account (optional). */
+   Google Calendar and Drive use each person's own Google account (optional). */
 (function(){
 if(window.claude&&window.claude.use)return;
 const C=window.HOME_CONFIG||{},LS=localStorage;
@@ -10,8 +10,8 @@ const get=(k,d)=>{try{const v=LS.getItem(k);return v==null?d:JSON.parse(v)}catch
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* Google sign-in tokens, one per service, requested only when the person taps something */
-const SC={'Google Calendar':'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events','Gmail':'https://www.googleapis.com/auth/gmail.readonly','Drive':'https://www.googleapis.com/auth/drive.file'};
-let tok=get('hh-tok',{});
+const SC={'Google Calendar':'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events','Drive':'https://www.googleapis.com/auth/drive.file'};
+let tok=get('hh-tok',{});if(tok.Gmail){delete tok.Gmail;try{localStorage.setItem('hh-tok',JSON.stringify(tok))}catch(e){}}
 const hasTok=s=>tok[s]&&tok[s].exp>Date.now()+60000;
 function token(server){if(hasTok(server))return Promise.resolve(tok[server].v);
   if(!C.googleClientId)return Promise.reject({code:'server_not_connected',message:'Google sign-in is not set up for this app'});
@@ -22,7 +22,7 @@ function token(server){if(hasTok(server))return Promise.resolve(tok[server].v);
 async function g(server,url,opt){const t=await token(server),o=Object.assign({},opt);o.headers=Object.assign({Authorization:'Bearer '+t},o.headers||{'Content-Type':'application/json'});
   const r=await fetch(url,o);if(r.status==401){delete tok[server];set('hh-tok',tok);throw{code:'approval_required',message:'Sign-in expired'}}
   if(!r.ok)throw{code:r.status==403?'blocked_by_policy':'upstream_error',message:'HTTP '+r.status};return r.status==204?{}:r.json()}
-const CAL='https://www.googleapis.com/calendar/v3',GM='https://gmail.googleapis.com/gmail/v1/users/me',TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,iso=s=>new Date(s).toISOString();
+const CAL='https://www.googleapis.com/calendar/v3',TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,iso=s=>new Date(s).toISOString();
 const tools={'Google Calendar':{
   list_calendars:async()=>({calendars:((await g('Google Calendar',CAL+'/users/me/calendarList')).items||[]).map(c=>({id:c.id,summary:c.summaryOverride||c.summary,primary:!!c.primary}))}),
   list_events:async i=>{const q=new URLSearchParams({singleEvents:'true',orderBy:'startTime',maxResults:String(i.pageSize||100),timeMin:iso(i.startTime),timeMax:iso(i.endTime)});
@@ -30,12 +30,7 @@ const tools={'Google Calendar':{
   create_event:async i=>{const b={summary:i.summary,description:i.description||''};
     if(i.allDay){b.start={date:i.startTime.slice(0,10)};b.end={date:i.endTime.slice(0,10)}}else{b.start={dateTime:i.startTime,timeZone:TZ};b.end={dateTime:i.endTime,timeZone:TZ}}
     if(i.recurrenceData)b.recurrence=i.recurrenceData;
-    return g('Google Calendar',CAL+'/calendars/'+encodeURIComponent(i.calendarId||'primary')+'/events',{method:'POST',body:JSON.stringify(b)})}},
- 'Gmail':{search_threads:async i=>{const r=await g('Gmail',GM+'/threads?'+new URLSearchParams({q:i.query||'',maxResults:String(i.pageSize||10)})),th=r.threads||[];
-    if(i.view=='THREAD_VIEW_IDS_ONLY')return{threads:th.map(t=>({id:t.id}))};const out=[];
-    for(const t of th){const d=await g('Gmail',GM+'/threads/'+t.id+'?format=metadata&metadataHeaders=Subject&metadataHeaders=From'),m=(d.messages||[])[0]||{},hd=n=>(((m.payload||{}).headers||[]).find(x=>x.name.toLowerCase()==n)||{}).value||'';
-      out.push({id:t.id,subject:hd('subject'),sender:hd('from'),snippet:t.snippet||m.snippet||'',viewUrl:'https://mail.google.com/mail/#all/'+t.id})}
-    return{threads:out}}}};
+    return g('Google Calendar',CAL+'/calendars/'+encodeURIComponent(i.calendarId||'primary')+'/events',{method:'POST',body:JSON.stringify(b)})}}};
 const mcpApi={callTool:async(server,tool,input)=>{const f=tools[server]&&tools[server][tool];if(!f)throw{code:'not_in_manifest',message:'Not available'};return{payload:await f(input||{})}}};
 
 /* ---------- backups ---------- */
