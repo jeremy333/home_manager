@@ -53,7 +53,23 @@ async function shareFile(copy){const name='home-dashboard-'+(copy?'copy':'backup
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();if(!copy){B.last=Date.now();saveB()}return 'File saved to Downloads'}
 const ago=t=>{if(!t)return 'never';const h=Math.round((Date.now()-t)/36e5);return h<1?'just now':h<24?h+' hour'+(h==1?'':'s')+' ago':Math.round(h/24)+' day'+(h<48?'':'s')+' ago'};
 let msg='';
-const card=()=>`<section class="card"><h2>Backups</h2><p style="margin-top:0">Your data is kept on this phone. Last backup: <strong>${esc(ago(B.last))}</strong>.</p>${B.err?`<p class="warn" style="margin-top:0">${esc(B.err)}</p>`:''}
+/* ---------- app updates: compares the copy on this phone with the site. Data is not touched. ---------- */
+let upd='';const UPF=[location.pathname,'config.js','platform.js','qrcode.js','manifest.webmanifest'];
+const online=()=>fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>{if(!r.ok)throw 0}); /* HEAD skips the offline copy, so this fails when offline */
+const fresh=async f=>{const r=await fetch(f,{cache:'reload'});if(!r.ok)throw 0;return r};
+const updRow=()=>{const t={checking:'Checking…',updating:'Updating…',current:'✓ You have the latest version',offline:"Can't check right now. Are you online?",ready:'A new version is ready'}[upd]||'',busy=upd=='checking'||upd=='updating',go=upd=='ready'||upd=='current'||upd=='updating';
+  return `<div class="row"><div style="flex:1 1 180px" role="status"><strong>${t||'App updates'}</strong><div class="note" style="margin:0">This version: ${esc(new Date(document.lastModified).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}</div></div><button${upd=='ready'?' class="pri"':''} data-up="${go?'go':'check'}"${busy?' disabled':''}>${upd=='current'?'Reload anyway':go?'Update now':'Check for updates'}</button></div>`};
+const setUpd=s=>{upd=s;const el=document.getElementById('updRow');if(el)el.innerHTML=updRow()};
+async function checkUpd(){setUpd('checking');try{await online();
+    const old=await Promise.all(UPF.map(async f=>{const r=await caches.match(f,{ignoreSearch:true});return r?r.text():null}));
+    const now=await Promise.all(UPF.map(async f=>(await fresh(f)).text()));
+    setUpd(now.some((t,i)=>t!==old[i])?'ready':'current')}catch(e){setUpd('offline')}}
+async function forceUpd(){setUpd('updating');try{await online();const got=await Promise.all(UPF.map(fresh));
+    for(const k of await caches.keys()){const c=await caches.open(k);await Promise.all(UPF.map((f,i)=>c.put(f,got[i].clone())))}
+    const r=await navigator.serviceWorker.getRegistration();if(r)await r.update().catch(()=>{});
+    location.reload()}catch(e){setUpd('offline')}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-up]');if(b)b.dataset.up=='go'?forceUpd():checkUpd()});
+const card=()=>`<section class="card"><h2>App updates</h2><div id="updRow">${updRow()}</div></section><section class="card"><h2>Backups</h2><p style="margin-top:0">Your data is kept on this phone. Last backup: <strong>${esc(ago(B.last))}</strong>.</p>${B.err?`<p class="warn" style="margin-top:0">${esc(B.err)}</p>`:''}
   ${C.googleClientId?`<label class="row" style="font-weight:700;margin-bottom:8px"><input type="checkbox" data-bk="auto" style="width:24px;min-height:24px"${B.auto?' checked':''}> Back up to my Google Drive automatically</label><p class="note" style="margin-top:0">Saves one file, ${FN}, in your own Drive, at most once a day when something changed. Only this app can see it.</p>`:''}
   <div class="row" style="margin-bottom:6px">${C.googleClientId?'<button class="pri" data-bk="now">Back up to Drive now</button><button data-bk="restore">Restore from Drive</button>':''}<button${C.googleClientId?'':' class="pri"'} data-bk="file">Save backup file</button></div>
   <label class="row" style="font-weight:700;margin:4px 0 8px">Remind me to save a backup file<select data-bk="remind" style="width:auto">${[[1,'Every day'],[3,'Every 3 days'],[7,'Every week'],[14,'Every 2 weeks'],[0,'Never']].map(([v,n])=>`<option value="${v}"${+B.remind==v?' selected':''}>${n}</option>`).join('')}</select></label><p class="note">Save backup file lets you send a copy to Dropbox, Google Drive, email or Files. To move to a new phone, install the app, then restore${C.googleClientId?' from Drive or':''} from that file below.</p>${msg?`<p><strong>${esc(msg)}</strong></p>`:''}</section>
