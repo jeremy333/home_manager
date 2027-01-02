@@ -2,7 +2,7 @@
 
 A phone-first family planner: calendar, to-dos, meals and an 8-week menu, food on hand, shopping lists by store, chores and homeschool.
 
-Your data stays on your phone, inside the app. Back it up from **Settings → Backups**, either automatically to your own Google Drive or as a file you can send to Dropbox, Drive or email. The app reminds you when a backup is due.
+Your data stays on your phone, inside the app. Back it up from **Settings → Backups** as a file, and choose where to keep it. In Chrome on Android and computers, the app then replaces that same file on the schedule you set, whenever you open it. On iPhone, the app reminds you and you save the file yourself. The app reminds you when a backup is due.
 
 ## Install
 
@@ -13,7 +13,7 @@ On Android, once installed, the app shows up in the **Share** menu: share a text
 
 ## New phone
 
-Install the app, open **Settings → Backups**, and restore from Google Drive or from your saved backup file.
+Install the app, open **Settings → Backups**, and restore from your saved backup file.
 
 ## Share
 

@@ -1,7 +1,6 @@
 /* Home dashboard, GitHub version.
-   Data stays on this phone (inside the installed app). Backups go to the person's own Google Drive
-   automatically, or as a file they can send to Dropbox, Drive or anywhere with one tap.
-   Google Calendar and Drive use each person's own Google account (optional). */
+   Data stays on this phone (inside the installed app). The backup is a file the person saves
+   wherever they choose. Chrome and Edge remember that file, and the app replaces it on a schedule when opened. Google Calendar uses each person's own Google account (optional). */
 (function(){
 if(window.claude&&window.claude.use)return;
 const C=window.HOME_CONFIG||{},LS=localStorage;
@@ -10,12 +9,12 @@ const get=(k,d)=>{try{const v=LS.getItem(k);return v==null?d:JSON.parse(v)}catch
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* Google sign-in tokens, one per service, requested only when the person taps something */
-const SC={'Google Calendar':'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events','Drive':'https://www.googleapis.com/auth/drive.file'};
-let tok=get('hh-tok',{});if(tok.Gmail){delete tok.Gmail;try{localStorage.setItem('hh-tok',JSON.stringify(tok))}catch(e){}}
+const SC={'Google Calendar':'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events'};
+let tok=get('hh-tok',{});if(tok.Gmail||tok.Drive){delete tok.Gmail;delete tok.Drive;try{localStorage.setItem('hh-tok',JSON.stringify(tok))}catch(e){}}
 const hasTok=s=>tok[s]&&tok[s].exp>Date.now()+60000;
 function token(server){if(hasTok(server))return Promise.resolve(tok[server].v);
   if(!C.googleClientId)return Promise.reject({code:'server_not_connected',message:'Google sign-in is not set up for this app'});
-  if(!(window.google&&google.accounts&&google.accounts.oauth2))return Promise.reject({code:'server_unavailable',message:'Google sign-in did not load. Check your connection.'});
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';document.head.appendChild(s);return Promise.reject({code:'server_unavailable',message:'Google sign-in did not load. Check your connection.'})}
   return new Promise((res,rej)=>{google.accounts.oauth2.initTokenClient({client_id:C.googleClientId,scope:SC[server],
     callback:r=>{if(r.error)return rej({code:'approval_required',message:r.error});tok[server]={v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};set('hh-tok',tok);res(r.access_token)},
     error_callback:e=>rej({code:'approval_required',message:(e&&e.type)||'closed'})}).requestAccessToken({prompt:''})})}
@@ -25,8 +24,8 @@ async function g(server,url,opt){const t=await token(server),o=Object.assign({},
 const CAL='https://www.googleapis.com/calendar/v3',TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,iso=s=>new Date(s).toISOString();
 const tools={'Google Calendar':{
   list_calendars:async()=>({calendars:((await g('Google Calendar',CAL+'/users/me/calendarList')).items||[]).map(c=>({id:c.id,summary:c.summaryOverride||c.summary,primary:!!c.primary}))}),
-  list_events:async i=>{const q=new URLSearchParams({singleEvents:'true',orderBy:'startTime',maxResults:String(i.pageSize||100),timeMin:iso(i.startTime),timeMax:iso(i.endTime)});
-    const r=await g('Google Calendar',CAL+'/calendars/'+encodeURIComponent(i.calendarId||'primary')+'/events?'+q);return{events:(r.items||[]).map(e=>({id:e.id,summary:e.summary,start:e.start,htmlLink:e.htmlLink}))}},
+  list_events:async i=>{const out=[];let pt='';do{const q=new URLSearchParams({singleEvents:'true',orderBy:'startTime',maxResults:'250',timeMin:iso(i.startTime),timeMax:iso(i.endTime)});if(pt)q.set('pageToken',pt);
+    const r=await g('Google Calendar',CAL+'/calendars/'+encodeURIComponent(i.calendarId||'primary')+'/events?'+q);(r.items||[]).forEach(e=>out.push({id:e.id,status:e.status,summary:e.summary,start:e.start,end:e.end,htmlLink:e.htmlLink}));pt=r.nextPageToken}while(pt&&out.length<5000);return{events:out}},
   create_event:async i=>{const b={summary:i.summary,description:i.description||''};
     if(i.allDay){b.start={date:i.startTime.slice(0,10)};b.end={date:i.endTime.slice(0,10)}}else{b.start={dateTime:i.startTime,timeZone:TZ};b.end={dateTime:i.endTime,timeZone:TZ}}
     if(i.recurrenceData)b.recurrence=i.recurrenceData;
@@ -34,25 +33,47 @@ const tools={'Google Calendar':{
 const mcpApi={callTool:async(server,tool,input)=>{const f=tools[server]&&tools[server][tool];if(!f)throw{code:'not_in_manifest',message:'Not available'};return{payload:await f(input||{})}}};
 
 /* ---------- backups ---------- */
-const FN='home-dashboard-backup.json',DR='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files';
-let B=Object.assign({auto:false,last:0,fileId:'',err:'',remind:7},get('hh-backup',{}));const saveB=()=>set('hh-backup',B);
-const snapshot=copy=>JSON.stringify(Object.assign({app:'home-dashboard',version:1,exported:new Date().toISOString(),data:get('hh1',{})},copy?{}:{me:get('hh1me',{})}));
+let B=Object.assign({last:0,err:'',remind:7},get('hh-backup',{}));const saveB=()=>set('hh-backup',B);
+if('auto' in B||'fileId' in B){delete B.auto;delete B.fileId;B.err='';saveB()} /* left over from Google Drive backups */
+const PH=get('hh-phone','')||(Date.now().toString(36)+Math.random().toString(36).slice(2,7));set('hh-phone',PH); /* tells two phones' backups apart */
+const snapshot=copy=>JSON.stringify(Object.assign({app:'home-dashboard',version:1,exported:new Date().toISOString(),data:get('hh1',{})},copy?{}:{me:get('hh1me',{}),phone:PH}));
 const changedSince=()=>{const d=get('hh1',{});let m=0;for(const t in d)for(const id in d[t]){const a=d[t][id]&&d[t][id].at;if(a>m)m=a}return m>B.last};
-async function driveBackup(){const body=snapshot();
-  if(B.fileId){try{await g('Drive',UP+'/'+B.fileId+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});B.last=Date.now();B.err='';saveB();return}catch(e){if(e.code!='upstream_error')throw e;B.fileId=''}}
-  const found=await g('Drive',DR+'?'+new URLSearchParams({q:"name='"+FN+"' and trashed=false",spaces:'drive',fields:'files(id)'}));
-  if(found.files&&found.files[0]){B.fileId=found.files[0].id;return driveBackup()}
-  const bd='hhb'+Date.now(),mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:FN,mimeType:'application/json'})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
-  const r=await g('Drive',UP+'?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});B.fileId=r.id;B.last=Date.now();B.err='';saveB()}
-async function driveRestore(){const found=await g('Drive',DR+'?'+new URLSearchParams({q:"name='"+FN+"' and trashed=false",spaces:'drive',fields:'files(id,modifiedTime)'}));
-  if(!found.files||!found.files[0])throw{message:'No backup found in your Google Drive yet.'};
-  const t=await token('Drive'),r=await fetch(DR+'/'+found.files[0].id+'?alt=media',{headers:{Authorization:'Bearer '+t}});if(!r.ok)throw{message:'Could not download the backup.'};return r.json()}
 function restoreFrom(j){if(!j||!j.data)throw{message:'That is not a Home dashboard backup.'};set('hh1',j.data);if(j.me)set('hh1me',j.me);set('hh1p',[]);location.replace(location.pathname)}
+const canPick=()=>typeof window.showSaveFilePicker=='function',canSend=()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File(['{}'],'a.json',{type:'application/json'})]})}catch(e){return false}};
+/* The chosen file is remembered in IndexedDB, where browsers that have a save screen can keep it */
+let H=null;const idb=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('hh-files',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('h',mode),q=f(t.objectStore('h'));t.oncomplete=()=>{o.result.close();ok(q.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error)}}});
+const ready=canPick()?idb('readonly',x=>x.get('bk')).then(h=>{H=h||null},()=>{}):Promise.resolve();
+const keepH=h=>{H=h;return idb('readwrite',x=>h?x.put(h,'bk'):x.delete('bk')).catch(()=>{})};
+const count=d=>Object.keys(d||{}).reduce((n,t)=>n+(t=='meta'?0:Object.keys(d[t]||{}).length),0);
+const EMPTY='There is nothing in the app to back up yet, so no backup was made.';
+const put=async(h,t)=>{const w=await h.createWritable();try{await w.write(t);await w.close()}catch(e){try{await w.abort()}catch(x){}throw e}};
+const read=async h=>(await h.getFile()).text();
+/* Replace the backup. An empty or much smaller app never replaces a fuller backup by itself, and every write is read back.
+   Android can't swap files in one step, so a write that was cut off is marked (B.mid) and done again at the next opening. */
+let writing=false;
+async function writeTo(h,force){if(writing)return '';writing=true;
+  try{const n=count(get('hh1',{}));if(!n)throw{message:EMPTY};
+    let old='';try{old=await read(h)}catch(e){if(e.name=='NotFoundError'){await keepH(null);throw{message:'The backup file was moved or deleted. Tap Save backup file to choose a place again.'}}throw{message:'The backup file could not be opened. Try again, or choose a different place.'}}
+    let j=null;try{j=JSON.parse(old)}catch(e){}
+    if(!force&&j&&j.phone&&j.phone!=PH)throw{less:1,message:"That file holds another phone's backup, so it was not replaced."};
+    const m=j?count(j.data):0;if(!force&&m>=10&&n<m/2)throw{less:1,message:'The backup has '+m+' items but this phone has only '+n+', so it was not replaced.'};
+    const t=snapshot();B.mid=1;saveB();
+    try{await put(h,t);if(await read(h)!==t)throw 0}
+    catch(e){if(j)try{await put(h,old);if(await read(h)===old)B.mid=0}catch(x){}throw{message:'The backup did not finish. Try again, or choose a different place.'}}
+    B.mid=0;B.last=Date.now();B.err='';saveB();return 'Backup saved'}
+  finally{writing=false}}
+/* Save backup file: asks where to put it the first time, then replaces that same file. Phones without that screen get the share menu, then Downloads. */
+async function saveFile(other,force){if(!count(get('hh1',{})))throw{message:EMPTY};if(!canPick())return shareFile();await ready;
+  if(H&&!other){if(await H.queryPermission({mode:'readwrite'})!='granted'&&await H.requestPermission({mode:'readwrite'})!='granted')throw{message:'The app needs your OK to replace the backup file. Tap again and choose Allow.'};return writeTo(H,force)}
+  let h;try{h=await window.showSaveFilePicker({suggestedName:'home-manager-backup.json',types:[{description:'Home Manager backup',accept:{'application/json':['.json']}}]})}
+  catch(e){if(e.name=='AbortError')return '';return shareFile()}
+  const r=await writeTo(h,force);if(r)await keepH(h);return r}
 async function shareFile(copy){const name='home-dashboard-'+(copy?'copy':'backup')+'-'+new Date().toISOString().slice(0,10)+'.json',f=new File([snapshot(copy)],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:copy?'Home dashboard data':'Home dashboard backup'});if(!copy){B.last=Date.now();saveB()}return copy?'Data sent':'Backup shared'}catch(e){if(e.name=='AbortError')return ''}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();if(!copy){B.last=Date.now();saveB()}return 'File saved to Downloads'}
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:copy?'Home dashboard data':'Home dashboard backup'});if(!copy){B.last=Date.now();B.err='';saveB()}return copy?'Data sent':'Backup shared'}catch(e){if(e.name=='AbortError')return ''}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();if(!copy){B.last=Date.now();B.err='';saveB()}return 'File saved to Downloads'}
 const ago=t=>{if(!t)return 'never';const h=Math.round((Date.now()-t)/36e5);return h<1?'just now':h<24?h+' hour'+(h==1?'':'s')+' ago':Math.round(h/24)+' day'+(h<48?'':'s')+' ago'};
-let msg='';
+let msg='',less='',lessAt=0;
 /* ---------- app updates: compares the copy on this phone with the site. Data is not touched. ---------- */
 let upd='';const UPF=[location.pathname,'config.js','platform.js','qrcode.js','manifest.webmanifest'];
 const online=()=>fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>{if(!r.ok)throw 0}); /* HEAD skips the offline copy, so this fails when offline */
@@ -70,20 +91,16 @@ async function forceUpd(){setUpd('updating');try{await online();const got=await 
     location.reload()}catch(e){setUpd('offline')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-up]');if(b)b.dataset.up=='go'?forceUpd():checkUpd()});
 const card=()=>`<section class="card"><h2>App updates</h2><div id="updRow">${updRow()}</div></section><section class="card"><h2>Backups</h2><p style="margin-top:0">Your data is kept on this phone. Last backup: <strong>${esc(ago(B.last))}</strong>.</p>${B.err?`<p class="warn" style="margin-top:0">${esc(B.err)}</p>`:''}
-  ${C.googleClientId?`<label class="row" style="font-weight:700;margin-bottom:8px"><input type="checkbox" data-bk="auto" style="width:24px;min-height:24px"${B.auto?' checked':''}> Back up to my Google Drive automatically</label><p class="note" style="margin-top:0">Saves one file, ${FN}, in your own Drive, at most once a day when something changed. Only this app can see it.</p>`:''}
-  <div class="row" style="margin-bottom:6px">${C.googleClientId?'<button class="pri" data-bk="now">Back up to Drive now</button><button data-bk="restore">Restore from Drive</button>':''}<button${C.googleClientId?'':' class="pri"'} data-bk="file">Save backup file</button></div>
-  <label class="row" style="font-weight:700;margin:4px 0 8px">Remind me to save a backup file<select data-bk="remind" style="width:auto">${[[1,'Every day'],[3,'Every 3 days'],[7,'Every week'],[14,'Every 2 weeks'],[0,'Never']].map(([v,n])=>`<option value="${v}"${+B.remind==v?' selected':''}>${n}</option>`).join('')}</select></label><p class="note">Save backup file lets you send a copy to Dropbox, Google Drive, email or Files. To move to a new phone, install the app, then restore${C.googleClientId?' from Drive or':''} from that file below.</p>${msg?`<p><strong>${esc(msg)}</strong></p>`:''}</section>
+  ${H?`<p style="margin-top:0">Backup file: <strong>${esc(H.name)}</strong></p>`:''}<div class="row" style="margin-bottom:6px"><button class="pri" data-bk="file">${H?'Back up now':'Save backup file'}</button>${H?'<button data-bk="other">Choose a different place</button>':''}${canPick()&&canSend()?'<button data-bk="send">Send backup file</button>':''}</div>
+  <label class="row" style="font-weight:700;margin:4px 0 8px">${H?'Replace this backup file':'Remind me to save a backup file'}<select data-bk="remind" style="width:auto">${[[1,'Every day'],[3,'Every 3 days'],[7,'Every week'],[14,'Every 2 weeks'],[0,'Never']].map(([v,n])=>`<option value="${v}"${+B.remind==v?' selected':''}>${n}</option>`).join('')}</select></label><p class="note">${H?'The app puts the newest copy in the same file when you open it and a backup is due. It can\'t do that while it is closed.':canPick()?'Save backup file asks where to keep it. After that, the app replaces the same file on the schedule above.':canSend()?'Save backup file opens the share menu, so you can pick where it goes.':'Save backup file puts it in your Downloads.'} To move to a new phone, install the app, then restore from that file below.</p>${msg?`<p><strong>${esc(msg)}</strong></p>`:''}</section>
   <section class="card"><h2>Share</h2><div class="row" style="margin-bottom:6px">${installed()?'':'<button class="pri" data-bk="installHelp">Install on this phone</button>'}<button class="pri" data-bk="qrApp">QR: install the app</button><button data-bk="qrData">QR: copy my data to a phone</button></div><p class="note">The first lets anyone install their own copy with nothing in it. The second sets up another phone with everything in yours.</p></section>`;
-const rerender=()=>{const el=document.querySelector('[data-bk]');if(el)window.dispatchEvent(new HashChangeEvent('hashchange'))};
-document.addEventListener('change',async e=>{if(e.target.dataset&&e.target.dataset.bk=='remind'){B.remind=+e.target.value;saveB();return}if(e.target.dataset&&e.target.dataset.bk=='auto'){B.auto=e.target.checked;saveB();if(B.auto){try{await driveBackup();msg='Backed up to your Google Drive'}catch(err){B.err=err.message||'Could not reach Google Drive';saveB()}}rerender()}});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-bk]');if(!b||b.type=='checkbox')return;const a=b.dataset.bk;if(!['now','file','restore','banner'].includes(a))return;msg='';
-  try{if(a=='now'){b.textContent='Backing up…';await driveBackup();msg='Backed up to your Google Drive'}
-    if(a=='file')msg=await shareFile();
-    if(a=='restore'){if(b.dataset.sure!='1'){b.dataset.sure='1';b.textContent='Tap again: this replaces what is on this phone';return}restoreFrom(await driveRestore())}
-    if(a=='file'&&bar){hideBanner();return}
-    if(a=='banner'){await driveBackup();hideBanner();return}
-  }catch(err){B.err=err.message||'Something went wrong';saveB()}
-  hideBanner();rerender()});
+const rerender=quiet=>{const el=document.querySelector('#main [data-bk]');if(el&&!(quiet&&/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName)))window.dispatchEvent(new HashChangeEvent('hashchange'))};
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.bk=='remind'){B.remind=+e.target.value;saveB()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-bk]');if(!b||b.type=='checkbox')return;const a=b.dataset.bk;if(!['file','send','other'].includes(a))return;msg='';const force=a==less&&Date.now()-lessAt<2e4;less='';
+  try{msg=await(a=='send'?shareFile():saveFile(a=='other',force));
+    if(msg)alertBar(msg);
+  }catch(err){B.err=(err.message||'Something went wrong')+(err.less?' Tap again to replace it anyway.':'');if(err.less){less=a;lessAt=Date.now()}saveB();alertBar(B.err)}
+  if(!less)hideBanner();rerender()});
 /* ---------- QR codes ---------- */
 const APP=location.origin+location.pathname;
 function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=3;let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+' '+(r+m)+'h1v1h-1z';
@@ -135,14 +152,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-bk]'
   if(a=='doInstall'){if(!deferred)return showInstallHelp();deferred.prompt();const r=await deferred.userChoice.catch(()=>({}));deferred=null;if(r.outcome=='accepted'){set('hh-installed',1);hideInstall();showFound()}else showInstallHelp()}});
 addEventListener('load',()=>setTimeout(()=>showInstall(false),1200));
 
-/* automatic: quietly when Google access is still fresh, otherwise a small reminder bar */
+/* a small reminder bar when a backup is due */
 let bar=null;function hideBanner(){if(bar)bar.remove();bar=null}
 function showBanner(text,act){if(bar)return;bar=document.createElement('div');bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc('+(installBar?132:72)+'px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;font-weight:700;max-width:700px;margin:auto';
   bar.innerHTML='<span style="flex:1">'+esc(text)+'</span><button data-bk="'+act+'" style="min-height:40px;border:0;border-radius:10px;padding:0 14px;background:var(--acc);color:var(--onacc);font-weight:800">Back up</button><button aria-label="Later" style="min-height:40px;border:0;background:none;color:inherit;font-size:18px" onclick="this.parentNode.remove()">✕</button>';document.body.appendChild(bar)}
-async function autoCheck(){const day=864e5,since=Date.now()-B.last;
-  if(B.auto&&C.googleClientId&&since>day&&changedSince()){if(hasTok('Drive')){try{await driveBackup()}catch(e){}}else showBanner('Time for your daily backup to Google Drive','banner')}
-  else if(!B.auto&&+B.remind&&since>B.remind*day&&changedSince())showBanner(B.last?'Backup due: last one was '+ago(B.last):'Save your first backup','file')}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&B.auto&&hasTok('Drive')&&changedSince()&&Date.now()-B.last>36e5)driveBackup().catch(()=>{})});
+async function autoCheck(){await ready;const since=Date.now()-B.last;
+  if(writing||!+B.remind||!count(get('hh1',{}))||!(B.mid||since>B.remind*864e5-144e5&&changedSince()))return; /* 4 hours early, so a daily backup doesn't drift later */
+  if(H){let ok=false;try{ok=await H.queryPermission({mode:'readwrite'})=='granted'}catch(e){}
+    if(!ok)return showBanner('Backup due. Tap to replace '+H.name,'file');
+    try{if(await writeTo(H)){hideBanner();rerender(1)}}catch(e){B.err=e.message||'The backup did not finish.';saveB();showBanner(B.err,'file')}return}
+  showBanner(B.last?'Backup due: last one was '+ago(B.last):'Save your first backup','file')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoCheck()});
 addEventListener('load',()=>setTimeout(autoCheck,2500));
 
 
@@ -156,9 +176,7 @@ const dictApi=SR?(()=>{let rec=null,hp=()=>{},hf=()=>{},hs=()=>{};return{onParti
   stop(){try{if(rec)rec.stop()}catch(e){}return Promise.resolve()}}})():null;
 function alertBar(t){const el=document.getElementById('toast');if(el){el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),4000)}}
 
-window.HOME_PLATFORM={card,
-  driveOn:()=>!!(B.auto&&B.last&&!B.err),driveErr:()=>B.err||'',
-  linkDrive:async()=>{B.auto=true;saveB();try{await driveBackup();return 'Google Drive linked. Backups save there automatically.'}catch(e){B.err=(e&&e.message)||'Could not reach Google Drive';saveB();return B.err}}};
+window.HOME_PLATFORM={card,calReady:()=>!!hasTok('Google Calendar')};
 window.claude={use:async n=>n=='dictation'?dictApi:(n=='mcp'&&C.googleClientId?mcpApi:null)};
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 })();

@@ -140,8 +140,11 @@ const NM=(k,d)=>{const n=(cfg().names||{})[k];return n&&String(n).trim()?String(
 let me={},meId=null,meName='';
 try{me=JSON.parse(localStorage.getItem('hh1me')||'{}')}catch(e){}
 const mp=()=>Object.assign({mailQuery:DEF.mailQuery,showCal:true,cals:[],addCal:'primary'},me);
-let gEv={},gLoaded={},gErr='';
-async function saveMe(f){const old=mp().cals.join(',');me=Object.assign({},mp(),f);if(me.cals.join(',')!=old){gEv={};gLoaded={}}
+/* Google events stay on this phone (hh1g), so they show right away and without a signal */
+let gEv={},gAt=0,gTry=0,gBusy=false,gErr='';const AHEAD=120;
+try{const c=JSON.parse(localStorage.getItem('hh1g')||'null');if(c){gEv=c.ev||{};gAt=c.at||0}}catch(e){}
+const keepG=()=>{try{localStorage.setItem('hh1g',JSON.stringify({ev:gEv,at:gAt}))}catch(e){}},dropG=()=>{gEv={};gAt=0;gTry=0;gErr='';keepG()};
+async function saveMe(f){const old=mp().cals.join(',');me=Object.assign({},mp(),f);if(me.cals.join(',')!=old)dropG();
   try{localStorage.setItem('hh1me',JSON.stringify(me))}catch(e){}render(true);
   if(db&&meId){try{await db.doc('data/users/'+meId+'/prefs').set(me)}catch(e){toast('Saved on this phone only')}}}
 
@@ -198,14 +201,22 @@ async function loadMail(){mailList='Checking your email…';render(true);const m
     mailList=th.map(t=>{const mm=(t.messages||[])[0]||{};const sn=mm.sender||t.sender||'';return{subj:t.subject||mm.subject||'(no subject)',from:typeof sn=='string'?sn:(sn.displayName||sn.email||''),url:t.viewUrl||mm.viewUrl||''}});
   }catch(e){mailList="Couldn't reach Gmail ("+(e.code||e.message||'error')+')'}
   render(true)}
-async function loadG(s){if(!mp().showCal||!mp().calConnected)return;const cals=mp().cals.length?mp().cals:['primary'],key=s+'|'+cals.join(',');if(gLoaded[key])return;gLoaded[key]=1;
-  const m=await mcp();if(!m){gErr=NOVIEW;return}
-  try{for(const c of cals){const inp={startTime:s+'T00:00:00',endTime:add(s,7)+'T00:00:00',orderBy:'startTime',pageSize:100};if(c!='primary')inp.calendarId=c;
-      const r=await m.callTool('Google Calendar','list_events',inp),p=(r&&r.payload)||{},arr=p.events||p.items||(Array.isArray(p)?p:[]);
-      arr.forEach(x=>{const st=(x.start&&(x.start.dateTime||x.start.date))||x.startTime||'';if(!st)return;const d=st.slice(0,10),k=x.id||st+(x.summary||'');
-        gEv[d]=gEv[d]||[];if(!gEv[d].some(y=>y.k==k))gEv[d].push({k,title:x.summary||x.title||'(busy)',time:st.length>10?st.slice(11,16):'',url:x.htmlLink||x.viewUrl||''})})}
-    gErr=''}catch(err){gErr=errMsg(err,'Google Calendar');setTimeout(()=>{gLoaded[key]=0},60000)}
-  render()}
+const calKey=()=>mp().calConnected+'|'+mp().cals.join(',');
+/* an event can cover several days: list it on each one */
+function spread(x,ev){const s=x.start||{},n=x.end||{},all=!!s.date;if(x.status=='cancelled'||!(s.date||s.dateTime))return;const a=all?pd(s.date):new Date(s.dateTime),b=all?pd(n.date||add(s.date,1)):new Date(n.dateTime||s.dateTime),
+  first=ds(a),last=ds(b>a?new Date(b-1):b),k=x.id||first+(x.summary||'');
+  for(let i=0,d=first;i<370&&d<=last;i++,d=add(d,1)){ev[d]=ev[d]||[];if(!ev[d].some(y=>y.k==k))ev[d].push({k,title:x.summary||'(busy)',time:!all&&d==first?hm(a):'',url:x.htmlLink||''})}}
+async function pullG(){if(gBusy)return;const m=await mcp();if(!m){gErr=NOVIEW;render();return}
+  const key=calKey(),cals=mp().cals.length?mp().cals:['primary'],ev={};gBusy=true;gTry=Date.now();gErr='';render(true);
+  try{for(const c of cals){const r=await m.callTool('Google Calendar','list_events',{startTime:add(today(),-31)+'T00:00:00',endTime:add(today(),AHEAD)+'T00:00:00',calendarId:c});r.payload.events.forEach(x=>spread(x,ev))}
+    if(key==calKey()){gEv=ev;gAt=Date.now();keepG()}}
+  catch(err){if(key==calKey())gErr=navigator.onLine?errMsg(err,'Google Calendar').replace('Try again','Update'):'No internet right now.'}
+  gBusy=false;render()}
+/* by itself while the Google sign-in lasts (about an hour); after that it takes a tap on Update */
+function autoG(){const p=window.HOME_PLATFORM;if(mp().calConnected&&mp().showCal&&p&&p.calReady&&p.calReady()&&navigator.onLine&&!gBusy&&Date.now()-Math.max(gAt,gTry)>3e5){gTry=Date.now();pullG()}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoG()});
+const gBar=()=>{if(!mp().calConnected||!mp().showCal)return '';const t=new Date(gAt);
+  return `<div class="row" style="margin:0 0 12px;flex-wrap:nowrap"><span class="mut grow" role="status">${gBusy?'Getting your Google events…':(gErr?esc(gErr)+' ':'')+(gAt?'Google events as of '+(ds(t)==today()?'':esc(fmtD(ds(t)))+', ')+fmtT(hm(t)):gErr?'':'Tap Update to get your Google events')}</span><button data-a="gPull"${gBusy?' disabled':''}>Update</button></div>`};
 let calList=null,mailOk=null,calOk=null;
 const errMsg=(e,s)=>{const c=e&&e.code;return c=='server_not_connected'?s+" isn't set up in this app yet."
   :c=='needs_reauth'?s+' needs you to sign in again. Tap Try again.'
@@ -256,10 +267,10 @@ const calForm=()=>{const p=mp(),sel=p.cals.length?p.cals:[(calList.find(c=>c.pri
   return calList.length?`<form data-f="calp" style="display:grid;gap:10px"><div><strong>Which of your calendars should show here?</strong>${calList.map(c=>`<label class="row" style="font-weight:600;min-height:40px"><input type="checkbox" name="cals" value="${esc(c.id)}" style="width:24px;min-height:24px"${sel.includes(c.id)?' checked':''}> ${esc(c.name)}</label>`).join('')}</div><label>Add new events to<select name="addCal">${calList.map(c=>`<option value="${esc(c.id)}"${(p.addCal==c.id||((!p.addCal||p.addCal=='primary')&&c.primary))?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label><button class="pri">Save my calendar choice</button></form>`:'<p class="mut">No calendars were found on your Google account.</p>'};
 const warnP=v=>v&&v!==true?`<p class="warn" style="font-weight:600;margin-top:0">${esc(v)}</p>`:'';
 let setupHide=false;
-const setupCards=()=>{const p=mp(),needCon=!setupHide&&!!(window.HOME_CONFIG||{}).googleClientId&&(!p.calConnected||!HOME_PLATFORM.driveOn()),needMenu=!S.meta.menu,tried=v=>v&&v!==true&&v!='Asking for permission…';
+const setupCards=()=>{const p=mp(),needCon=!setupHide&&!!(window.HOME_CONFIG||{}).googleClientId&&!p.calConnected,needMenu=!S.meta.menu,tried=v=>v&&v!==true&&v!='Asking for permission…';
   if(needCon&&calOk===true&&calList&&!p.calConnected)return `<section class="card" style="outline:2px solid var(--acc)"><h2>Pick your calendars</h2>${calForm()}</section>`;
   const sm='min-height:36px;padding:0 12px;font-size:15px;min-width:64px';
-  const con=needCon?`<section class="card mini"><h2>Connect Google</h2>${[['Calendar',p.calConnected,'connectCal',calOk],['Google Drive',HOME_PLATFORM.driveOn(),'linkDrive',HOME_PLATFORM.driveErr()]].filter(x=>!x[1]).map(([n,ok,a,st])=>`<div class="row" style="justify-content:space-between;margin:4px 0;flex-wrap:nowrap"><strong style="font-size:15px">${n}</strong>${ok?'<span class="tag">✓</span>':`<button class="pri" data-a="${a}" style="${sm}">${tried(st)?'Retry':'Link'}</button>`}</div>`).join('')}${warnP(tried(calOk)?calOk:tried(mailOk)?mailOk:HOME_PLATFORM.driveErr()||'')}<button class="x" data-a="setupLater" style="min-height:32px;padding:0;font-size:14px">Not now</button></section>`:'';
+  const con=needCon?`<section class="card mini"><h2>Connect Google</h2>${[['Calendar',p.calConnected,'connectCal',calOk]].filter(x=>!x[1]).map(([n,ok,a,st])=>`<div class="row" style="justify-content:space-between;margin:4px 0;flex-wrap:nowrap"><strong style="font-size:15px">${n}</strong>${ok?'<span class="tag">✓</span>':`<button class="pri" data-a="${a}" style="${sm}">${tried(st)?'Retry':'Link'}</button>`}</div>`).join('')}${warnP(tried(calOk)?calOk:tried(mailOk)?mailOk:'')}<button class="x" data-a="setupLater" style="min-height:32px;padding:0;font-size:14px">Not now</button></section>`:'';
   const menu=needMenu?`<section class="card mini"><h2>Menu</h2><p class="note" style="margin:0 0 8px">A few questions build your 8-week supper menu.</p><button class="pri" data-a="mtab" data-k="setup" style="${sm}">Start</button></section>`:'';
   return con||menu?`<div class="duo">${con}${menu}</div>`:''};
 const gList=d=>{if(!mp().showCal||!mp().calConnected)return[];const mine=evOn(d).map(e=>e.title.toLowerCase());return(gEv[d]||[]).filter(g=>!mine.includes(g.title.toLowerCase())).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))};
@@ -273,7 +284,7 @@ const schoolRow=a=>`<div class="item${a.done?' done':''}">${chk(a.done,'sch',a.i
 /* ---------- views ---------- */
 const V={},M={},X={};
 V.today=()=>{const d=today(),ev=evOn(d),ml=L('meals').filter(m=>m.date==d),td=L('todos').filter(t=>!t.done&&t.due&&t.due<=d),ch=L('chores').filter(c=>choreDue(c,d)),sc=L('school').filter(a=>a.date==d),sh=L('shop').filter(s=>!s.done).length,low=meatRows().filter(m=>m.low);
-  return tiles()+setupCards()
+  return tiles()+setupCards()+gBar()
   +card('Schedule',ev.length||gList(d).length?ev.map(evRow).join('')+gList(d).map(gRow).join(''):'<p class="mut">Nothing on the calendar today.</p>')
   +card('Meals',ml.length?ml.map(mealRow).join(''):'<p class="mut">No meal planned. <a href="#meals">Plan meals</a></p>')
   +card('To-dos due',td.length?td.map(todoRow).join(''):'<p class="mut">Nothing due today.</p>','<a href="#todos">All</a>')
@@ -286,7 +297,7 @@ const tiles=()=>{const d=today(),ev=evOn(d).length+gList(d).length,td=L('todos')
   return `<div class="tiles">${t.map(([id,v,k,n,big,lw])=>`<a href="#${v}" class="tile tc-${id}${id=='sup'?' w2':''}"${k?` data-a="${v=='more'?'more':'mtab'}" data-k="${k}"`:''}><span class="tn"><svg viewBox="0 0 24 24" aria-hidden="true">${TI[id]}</svg>${esc(NM('tile.'+id,n))}</span><strong class="${typeof big=='number'?'':'sm'}">${esc(big)}</strong>${lw?`<span class="lowtxt">${esc(lw)}</span>`:''}</a>`).join('')}</div>`};
 
 V.calendar=()=>{const s=weekStart(wk),t=today();let h=wkNav();
-  if(gErr&&mp().showCal)h+=`<p class="note">${esc(gErr)} <a href="#more" data-a="more" data-k="accounts">Check settings</a></p>`;
+  h+=gBar();if(mp().calConnected&&mp().showCal&&add(s,6)>=add(today(),AHEAD))h+=`<p class="note">Google events show for the next ${AHEAD} days.</p>`;
   for(let i=0;i<7;i++){const d=add(s,i),gl=gList(d),ev=evOn(d),ml=L('meals').filter(m=>m.date==d);
     h+=`<section class="card${d==t?' tdy':''}"><h2>${esc(fmtD(d,{weekday:'long',month:'short',day:'numeric'}))}</h2>${ev.map(evRow).join('')}${gl.map(gRow).join('')}${ml.map(m=>`<div class="item"><span class="mut" style="width:4.6em;flex:none">${esc(SLN(m.slot)||'Meal')}</span><span class="t">${esc(m.title)}</span></div>`).join('')}${!ev.length&&!ml.length&&!gl.length?'<p class="mut" style="margin:0 0 6px">Open</p>':''}</section>`}
   return h+`<details class="card"><summary>Add with more detail</summary><form data-f="ev" style="display:grid;gap:8px"><input name="title" placeholder="What" required><div class="row"><input class="grow" type="date" name="date" value="${today()}" required aria-label="Date"><input class="grow" type="time" name="time" aria-label="Time"></div><div class="row"><select class="grow" name="repeat" aria-label="Repeat"><option value="none">Doesn't repeat</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select><label class="grow">Repeat until<input type="date" name="until"></label></div><select name="group" aria-label="Group">${gopts()}</select><textarea name="notes" placeholder="Notes"></textarea><button class="pri">Save event</button></form></details>`};
@@ -323,7 +334,7 @@ V.shop=()=>{const c=cfg(),it=L('shop'),st=[...new Set([...c.stores,...it.map(i=>
 
 V.more=()=>`<div class="seg">${[['accounts','My calendar'],['chores','Chores'],['school','School'],['groups','Commitments'],['budget','Budget'],['data','Data and settings'],['ideas','Request a feature']].map(([k,n])=>`<button class="${more==k?'on':''}" data-a="more" data-k="${k}">${n}</button>`).join('')}</div>`+X[more]();
 const stat=v=>v==null?'<span class="mut">Not checked yet</span>':v===true?'<span class="tag" style="background:var(--ok);color:#fff">Connected</span>':`<span class="mut">${esc(v)}</span>`;
-X.accounts=()=>{const p=mp(),sel=p.cals.length?p.cals:['primary'];if(!(window.HOME_CONFIG||{}).googleClientId)return card('Calendar','<p style="margin-top:0">Google Calendar and Drive aren\'t switched on for this app yet. Whoever set up the app turns them on once by adding a Google client ID (see the setup steps). Everything else works without them.</p>');
+X.accounts=()=>{const p=mp(),sel=p.cals.length?p.cals:['primary'];if(!(window.HOME_CONFIG||{}).googleClientId)return card('Calendar','<p style="margin-top:0">Google Calendar isn\'t switched on for this app yet. Whoever set up the app turns it on once by adding a Google client ID (see the setup steps). Everything else works without it.</p>');
   return `<section class="card"><h2>Your calendar</h2><p style="margin-top:0">${meName?'Signed in as <strong>'+esc(meName)+'</strong>. ':''}These settings are yours alone: each person links their own Google Calendar.</p></section>`
 
   +`<section class="card"><h2>Google Calendar ${p.calConnected?stat(true):'<span class="mut">Not connected</span>'}</h2>`
@@ -401,7 +412,7 @@ A.mtab=({k})=>{mtab=k;if(view!='meals')location.hash='meals';else render(true)};
 A.more=({k})=>{more=k;if(view!='more')location.hash='more';else render(true)};
 A.evOpen=({id})=>{openEv=openEv==id?null:id;render(true)};
 A.gcal=async({id})=>{const e=S.events[id];if(!mp().calConnected){more='accounts';location.hash='more';toast('Connect your calendar first');return}
-  try{if(await gcalAdd(e)){patch('events',id,{gcal:true});gLoaded={};toast('Added to your Google Calendar')}else toast(NOVIEW)}catch(err){toast(errMsg(err,'Google Calendar'))}};
+  try{if(await gcalAdd(e)){patch('events',id,{gcal:true});toast('Added to your Google Calendar');pullG()}else toast(NOVIEW)}catch(err){toast(errMsg(err,'Google Calendar'))}};
 A.evDel=({id})=>{openEv=null;if(lastAdd==id)lastAdd=null;del('events',id)};
 A.todo=({id})=>patch('todos',id,{done:!S.todos[id].done});
 A.todoDel=({id})=>del('todos',id);
@@ -434,15 +445,15 @@ F.qa=f=>{const v=f.querySelector('#qa').value.trim();if(!v)return;const p=parseQ
 F.ev=f=>{const v=fd(f);const e=put('events',{title:v.title.trim(),date:v.date,time:v.time,repeat:v.repeat,until:v.repeat=='none'?'':v.until,group:v.group,notes:v.notes.trim()});openEv=e.id;toast('Event saved')};
 F.todo=f=>{const v=fd(f);put('todos',{title:v.title.trim(),due:v.due,who:v.who,group:v.group,done:false})};
 F.mailq=f=>{saveMe({mailQuery:fd(f).q.trim()||DEF.mailQuery});if(view=='todos')loadMail();else toast('Email setting saved')};
-F.calp=f=>{const fdata=new FormData(f),cals=fdata.getAll('cals');calOk=null;calList=null;saveMe({calConnected:true,showCal:cals.length>0,cals,addCal:fdata.get('addCal')||'primary'});toast('Your calendar is connected')};
+F.calp=f=>{const fdata=new FormData(f),cals=fdata.getAll('cals');calOk=null;calList=null;saveMe({calConnected:true,showCal:cals.length>0,cals,addCal:fdata.get('addCal')||'primary'});toast('Your calendar is connected');if(cals.length)pullG()};
+A.gPull=()=>pullG();
 A.chkMail=()=>checkMail();
-A.linkDrive=async()=>{toast('Asking Google for permission…');const r=await HOME_PLATFORM.linkDrive();toast(r);render(true)};
 A.connectCal=()=>loadCals();
 A.calLater=()=>saveMe({calAsk:'later'});
 A.setupLater=()=>{setupHide=true;render(true);toast('Hidden until you next open the app')};
 A.mailLater=()=>saveMe({mailAsk:'later'});
 A.toggleShow=()=>saveMe({showCal:!mp().showCal});
-A.calForget=()=>{gEv={};gLoaded={};saveMe({calConnected:false,cals:[],addCal:'primary',calAsk:''});toast('Disconnected from this app. To fully remove access, use the security page of your Google Account.')};
+A.calForget=()=>{dropG();saveMe({calConnected:false,cals:[],addCal:'primary',calAsk:''});toast('Disconnected from this app. To fully remove access, use the security page of your Google Account.')};
 F.meal=f=>{const v=fd(f),r=v.recipe&&S.recipes[v.recipe];const title=(v.title.trim()||(r&&r.title)||'');if(!title)return toast('Pick a recipe or type a meal');
   let meat=v.meat;if(!meat&&r&&r.meat){const hit=meatRows().find(m=>m.cut.toLowerCase()==r.meat.toLowerCase()&&m.avail>0);if(hit)meat=hit.id}
   mealFormD=null;put('meals',{date:f.dataset.d,slot:v.slot,title,recipeId:r?r.id:'',meatId:meat,meatQty:meat?(+v.qty||1):0,vegId:v.veg||'',side:v.side.trim(),cooked:false})};
@@ -720,7 +731,7 @@ function render(force){if(!force&&busy()){dirty=true;return}dirty=false;
   $('#hday').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
   $('#htitle').textContent=view=='today'?NM('tab.home','Home'):NM('tab.'+view,VIEWS.find(v=>v[0]==view)[1]);
   $('#main').innerHTML=V[view]();lastEv();
-  if(view=='today')loadG(weekStart(0));else if(view=='calendar')loadG(weekStart(wk))}
+  if(view=='today'||view=='calendar')autoG()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!busy())render()},60));
 const M2=document;
 M2.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();const f=A[b.dataset.a];if(f)f(b.dataset,b)});
