@@ -53,7 +53,7 @@ header h1{font-size:24px}
 .sheet h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #addDlg{margin:0 auto auto;border-radius:0 0 20px 20px;padding-top:env(safe-area-inset-top)}
 #menuDlg{margin:auto auto 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-#addbar form{margin-top:12px}#addbar input[name=v]{flex:1 1 100%}#addbar select,#addbar input[name=x]{flex:1 1 7em;width:auto}
+#addbar form{margin-top:12px}#addbar input[name=v]{flex:1 1 100%}#addbar select,#addbar input[name=x],#addbar input[name=d]{flex:1 1 7em;width:auto}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .menu button{display:flex;align-items:center;gap:8px;text-align:left;min-height:54px;padding:6px 10px;font-weight:800;line-height:1.2}
 .menu button.on{border-color:var(--acc);color:var(--acc)}
@@ -69,7 +69,7 @@ header h1{font-size:24px}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}.duo .card{margin:0;padding:10px 12px}.duo .card h2{font-size:17px;margin-bottom:4px}
 .tile{background:var(--tc);box-shadow:var(--sh)}
 .tile{position:relative}.tile svg{position:absolute;right:9px;bottom:9px;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
-.tc-sup{--tc:light-dark(#fde2cf,#4a3020)}.tc-cal{--tc:light-dark(#e6e0f8,#30294a)}.tc-todo{--tc:light-dark(#dcebf8,#1f3245)}.tc-shop{--tc:light-dark(#dcf2e5,#1f3a2c)}.tc-food{--tc:light-dark(#fbefc6,#43391b)}.tc-chore{--tc:light-dark(#f9dbe5,#47222f)}.tc-school{--tc:light-dark(#e0f1f3,#1d3a3d)}.tc-mail{--tc:light-dark(#efe0f5,#3a2645)}
+.tc-sup{--tc:light-dark(#fde2cf,#4a3020)}.tc-cal{--tc:light-dark(#e6e0f8,#30294a)}.tc-todo{--tc:light-dark(#dcebf8,#1f3245)}.tc-shop{--tc:light-dark(#dcf2e5,#1f3a2c)}.tc-food{--tc:light-dark(#fbefc6,#43391b)}.tc-chore{--tc:light-dark(#f9dbe5,#47222f)}.tc-school{--tc:light-dark(#e0f1f3,#1d3a3d)}.tc-budget{--tc:light-dark(#e3eed3,#2f3b1f)}.tc-mail{--tc:light-dark(#efe0f5,#3a2645)}
 .tile .tn{font-size:13px;font-weight:800;color:var(--ink);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile strong{font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:26px;line-height:1.1}
 .tile strong.sm{font-size:16px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -128,7 +128,7 @@ nav a.on{color:var(--acc)}nav a.on svg{background:light-dark(#fbe3ea,#3f2530);bo
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const T=['todos','events','meals','recipes','meat','pantry','rotation','shop','buys','chores','school','groups','meta'];
+const T=['todos','events','meals','recipes','meat','pantry','rotation','shop','buys','chores','school','groups','meta','bcats','bspend'];
 let S={};T.forEach(t=>S[t]={});
 let pend=[];
 try{const c=JSON.parse(localStorage.getItem('hh1')||'null');if(c)T.forEach(t=>S[t]=c[t]||{});pend=JSON.parse(localStorage.getItem('hh1p')||'[]')}catch(e){}
@@ -143,9 +143,9 @@ const fmtT=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return((h%12)|
 const weekStart=o=>{const d=new Date();d.setDate(d.getDate()-d.getDay()+7*o);return ds(d)};
 const by=k=>(a,b)=>String(a[k]||'').localeCompare(String(b[k]||''));
 const L=t=>Object.values(S[t]);
-const TILES=[['sup','Supper'],['cal','Today (calendar)'],['todo','To-dos'],['shop','Shopping'],['food','Food on hand'],['chore','Chores'],['school','School']];
-const DEF={id:'settings',tiles:['sup','cal','todo','shop','food','chore'],people:[],kids:[],stores:['Grocery','Bulk food store','Walmart','Other'],subjects:['Bible','Math','Reading','Language arts','History','Science','Music'],locs:['Kitchen freezer','Chest freezer'],choreCats:['House','Barn','School'],mailQuery:'in:inbox is:unread newer_than:7d'};
-const cfg=()=>Object.assign({},DEF,S.meta.settings||{});
+const TILES=[['sup','Supper'],['cal','Today (calendar)'],['todo','To-dos'],['shop','Shopping'],['food','Food on hand'],['chore','Chores'],['school','School'],['budget','Budget']];
+const DEF={id:'settings',tiles:['sup','cal','todo','shop','food','chore','budget'],people:[],kids:[],stores:['Grocery','Bulk food store','Walmart','Other'],subjects:['Bible','Math','Reading','Language arts','History','Science','Music'],locs:['Kitchen freezer','Chest freezer'],choreCats:['House','Barn','School'],mailQuery:'in:inbox is:unread newer_than:7d'};
+const cfg=()=>{const m=S.meta.settings||{},c=Object.assign({},DEF,m);if(m.tiles&&!m.bt&&!m.tiles.includes('budget'))c.tiles=[...m.tiles,'budget'];return c}; /* bt: cards were chosen after Budget was added */
 const NM=(k,d)=>{const n=(cfg().names||{})[k];return n&&String(n).trim()?String(n).trim():d};
 /* each person's own email and calendar settings (private to them) */
 let me={},meId=null,meName='';
@@ -303,8 +303,8 @@ V.today=()=>{const d=today(),ev=evOn(d),ml=L('meals').filter(m=>m.date==d),td=L(
   +(sc.length?card('School today',sc.map(schoolRow).join('')):'')
   +lowCard()+`<p style="text-align:center;margin:6px 0 14px"><a href="#more" data-a="more" data-k="ideas">💡 Request a feature</a></p>`};
 const tiles=()=>{const d=today(),ev=evOn(d).length+gList(d).length,td=L('todos').filter(t=>!t.done&&t.due&&t.due<=d).length,ml=L('meals').filter(m=>m.date==d),sup=ml.find(m=>m.slot=='Dinner')||ml[0],sh=L('shop').filter(s=>!s.done).length,mr=meatRows(),pr=pantryRows(),ch=L('chores').filter(c=>choreDue(c,d)&&c.doneOn!=d).length,sc=L('school').filter(a=>a.date==d&&!a.done).length,ml2=mr.filter(r=>r.low).length,pl=pr.filter(r=>r.low).length;
-  const TI={"sup":'<path d="M4 11h16a8 8 0 0 1-16 0zM2 11h20M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>', "cal":'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', "todo":'<path d="M4 7l2 2 4-4M4 15l2 2 4-4M13 8h8M13 16h8"/>', "shop":'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>', "food":'<path d="M7 3h10v4H7zM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 12h6"/>', "chore":'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>', "school":'<path d="M4 6l8-3 8 3-8 3zM7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/>', "mail":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'},lowN=lowList().length,on=cfg().tiles;
-  const t=[['sup','meals','plan',SLN('Dinner'),sup?sup.title:'Not planned',''],['cal','calendar','','Today',ev,''],['todo','todos','','To-dos',td,''],['shop','shop','','Shop',sh,''],['food','meals','food','Food',mr.reduce((s,r)=>s+(+r.qty||0),0)+pr.reduce((s,r)=>s+(+r.qty||0),0),lowN?lowN+' low':''],['chore','more','chores','Chores',ch,''],['school','more','school','School',sc,'']].filter(x=>on.includes(x[0]));
+  const TI={"budget":'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',"sup":'<path d="M4 11h16a8 8 0 0 1-16 0zM2 11h20M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>', "cal":'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', "todo":'<path d="M4 7l2 2 4-4M4 15l2 2 4-4M13 8h8M13 16h8"/>', "shop":'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>', "food":'<path d="M7 3h10v4H7zM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 12h6"/>', "chore":'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>', "school":'<path d="M4 6l8-3 8 3-8 3zM7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/>', "mail":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'},lowN=lowList().length,on=cfg().tiles;
+  const t=[['sup','meals','plan',SLN('Dinner'),sup?sup.title:'Not planned',''],['cal','calendar','','Today',ev,''],['todo','todos','','To-dos',td,''],['shop','shop','','Shop',sh,''],['food','meals','food','Food',mr.reduce((s,r)=>s+(+r.qty||0),0)+pr.reduce((s,r)=>s+(+r.qty||0),0),lowN?lowN+' low':''],['chore','more','chores','Chores',ch,''],['school','more','school','School',sc,''],['budget','more','budget',...bTile(),'']].filter(x=>on.includes(x[0]));
   return `<div class="tiles">${t.map(([id,v,k,n,big,lw])=>`<a href="#${v}" class="tile tc-${id}${id=='sup'?' w2':''}"${k?` data-a="${v=='more'?'more':'mtab'}" data-k="${k}"`:''}><span class="tn"><svg viewBox="0 0 24 24" aria-hidden="true">${TI[id]}</svg>${esc(NM('tile.'+id,n))}</span><strong class="${typeof big=='number'?'':'sm'}">${esc(big)}</strong>${lw?`<span class="lowtxt">${esc(lw)}</span>`:''}</a>`).join('')}</div>`};
 
 V.calendar=()=>{const s=weekStart(wk),t=today();let h=wkNav();
@@ -397,7 +397,6 @@ X.ideas=()=>{const p=mp(),sent=p.reqSent||[],on=listening&&micMode=='req';
   <form data-f="req" style="display:grid;gap:8px"><textarea name="t" id="reqt" rows="5" placeholder="e.g. Let me sort the shopping list by aisle" aria-label="Your request">${esc(reqDraft)}</textarea>
   <label>Your name<input name="who" value="${esc(p.reqFrom||meName||'')}" autocomplete="name"></label><button class="pri">Send request</button></form>`)
   +(sent.length?card('Sent',sent.slice(0,10).map(r=>`<div class="item"><span class="t">${esc(r.t)}<br><span class="mut">${esc(new Date(r.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span></span></div>`).join('')):'')};
-X.budget=()=>card('Budget (YNAB)',"<p>This version can't read YNAB yet. It needs a YNAB access token added to the app.</p><p>Once a token is added, the app can show what's left in categories like Groceries right on Today.</p><p class=\"note\">Planned, not built.</p>");
 X.data=()=>{const c=cfg(),j=a=>esc(a.join(', '));
   return namesCard()+`<section class="card"><h2>People and lists</h2><form data-f="cfg" style="display:grid;gap:10px"><div><strong>Cards on Today</strong><div class="chips wrap" style="margin-top:6px">${TILES.map(([k,n])=>`<label class="chip${c.tiles.includes(k)?' on':''}" style="display:flex;align-items:center;gap:6px;font-size:15px"><input type="checkbox" name="tiles" value="${k}" style="width:20px;min-height:20px"${c.tiles.includes(k)?' checked':''}>${n}</label>`).join('')}</div></div><label>Grown-ups<input name="people" value="${j(c.people)}"></label><label>Children<input name="kids" value="${j(c.kids)}" placeholder="Names, separated by commas"></label><label>Stores<input name="stores" value="${j(c.stores)}"></label><label>School subjects<input name="subjects" value="${j(c.subjects)}"></label><label>Freezers<input name="locs" value="${j(c.locs)}"></label><label>Chore areas<input name="cats" value="${j(c.choreCats)}"></label><button class="pri">Save</button></form></section>`
   +(window.HOME_PLATFORM?HOME_PLATFORM.card():'')+card('Storage',`<p style="margin-top:0">${{live:'Shared: changes on either phone show on the other within seconds.',local:'Your data is kept on this phone. Back it up below so you can restore it on a new phone.',off:'You look offline. Changes are kept on this phone and sent when you reconnect.',err:'Shared data could not be reached. Changes are kept on this phone and will be sent on the next try.'}[sync]}</p><p class="mut">${pend.length} change${pend.length==1?'':'s'} waiting to send.</p>`)
@@ -482,7 +481,7 @@ F.sch=f=>{const v=fd(f),c=cfg(),kids=v.kid=='All children'?c.kids:[v.kid],m=v.ti
 F.grp=f=>put('groups',{name:fd(f).name.trim(),notes:''});
 F.grpTodo=f=>{const v=fd(f);put('todos',{title:v.title.trim(),due:v.due,group:f.dataset.g,done:false})};
 F.grpNote=f=>{patch('groups',f.dataset.g,{notes:fd(f).notes});toast('Notes saved')};
-F.cfg=f=>{const v=fd(f),sp=s=>s.split(',').map(x=>x.trim()).filter(Boolean);put('meta',Object.assign(cfg(),{tiles:new FormData(f).getAll('tiles'),people:sp(v.people),kids:sp(v.kids),stores:sp(v.stores).length?sp(v.stores):DEF.stores,subjects:sp(v.subjects).length?sp(v.subjects):DEF.subjects,locs:sp(v.locs).length?sp(v.locs):DEF.locs,choreCats:sp(v.cats).length?sp(v.cats):DEF.choreCats}));toast('Settings saved')};
+F.cfg=f=>{const v=fd(f),sp=s=>s.split(',').map(x=>x.trim()).filter(Boolean);put('meta',Object.assign(cfg(),{bt:1,tiles:new FormData(f).getAll('tiles'),people:sp(v.people),kids:sp(v.kids),stores:sp(v.stores).length?sp(v.stores):DEF.stores,subjects:sp(v.subjects).length?sp(v.subjects):DEF.subjects,locs:sp(v.locs).length?sp(v.locs):DEF.locs,choreCats:sp(v.cats).length?sp(v.cats):DEF.choreCats}));toast('Settings saved')};
 
 /* ---------- menus: veggies, 8-week rotation, menu questions ---------- */
 const METHODS=['','Smoked','Baked','Crockpot','Grilled','Stovetop','Other'];
@@ -698,17 +697,18 @@ function voiceCommand(raw){const t=raw.trim().replace(/[.!?]+$/,'');if(!t)return
   if(inp){inp.value=t;inp.focus()}say(t,'Check it, then tap Add')}
 
 /* ---------- quick add: the Add button on every page opens it ---------- */
-const KINDS=[['shop','Shopping'],['todo','To-do'],['event','Calendar'],['meal','Meal'],['food','Food'],['recipe','Recipe'],['chore','Chore']];
-const PH={shop:'Item, e.g. 2 gal milk',todo:'What needs doing',event:'e.g. Piano lesson Tue 3pm',meal:'e.g. Pancakes or Pot roast',food:'e.g. 4 ground beef or 12 green beans',recipe:'Recipe name',chore:'e.g. Sweep the porch'};
+const KINDS=[['shop','Shopping'],['todo','To-do'],['event','Calendar'],['meal','Meal'],['food','Food'],['recipe','Recipe'],['chore','Chore'],['spend','Spending']];
+const PH={shop:'Item, e.g. 2 gal milk',todo:'What needs doing',event:'e.g. Piano lesson Tue 3pm',meal:'e.g. Pancakes or Pot roast',food:'e.g. 4 ground beef or 12 green beans',recipe:'Recipe name',chore:'e.g. Sweep the porch',spend:'Amount and where, e.g. 12.50 Walmart'};
 let addKind=null;
-const kindNow=()=>addKind||({shop:'shop',todos:'todo',calendar:'event',meals:'meal'}[view])||'shop';
+const kindNow=()=>addKind||(view=='more'&&more=='budget'&&bReady()?'spend':'')||({shop:'shop',todos:'todo',calendar:'event',meals:'meal'}[view])||'shop';
 function renderBar(){const k=kindNow(),c=cfg();let x='';
   if(k=='shop')x=`<select name="x" aria-label="Store">${opts(c.stores,lastStore&&c.stores.includes(lastStore)?lastStore:c.stores[0])}</select>`;
   if(k=='meal')x=`<select name="x" aria-label="When">${[0,1,2,3,4,5,6].map(i=>{const d=add(today(),i),dn=i==0?'Today':i==1?'Tomorrow':fmtD(d,{weekday:'short'});return SLOTS.map(s=>`<option value="${d}|${s}"${i==0&&s=='Dinner'?' selected':''}>${esc(dn)} ${SLN(s).toLowerCase()}</option>`).join('')}).join('')}</select>`;
   if(k=='chore')x=`<select name="x" aria-label="Area">${opts(c.choreCats,c.choreCats[0])}</select>`;
   if(k=='food')x=`<select name="x" aria-label="Kind">${FK.map(f=>`<option value="${f}">${esc(NM('food.'+f,f))}</option>`).join('')}</select>`;
+  if(k=='spend')x=`<select name="x" aria-label="Category"><option value="">Category</option>${bRows().map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>${bMode()=='ynab'?`<select name="ac" aria-label="Paid from"><option value="">Paid from</option>${YN.accts.map(a=>`<option value="${esc(a.id)}"${a.id==YN.acct?' selected':''}>${esc(a.name)}</option>`).join('')}</select>`:''}<input type="date" name="d" value="${today()}" max="${today()}" aria-label="Date">`;
   if(k=='todo')x='<input type="date" name="x" aria-label="Due date" style="width:auto">';
-  $('#addbar').innerHTML=`<div><div class="chips wrap">${KINDS.map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row"><input name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}${dict?`<button type="button" class="mic${listening?' on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Speak'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
+  $('#addbar').innerHTML=`<div><div class="chips wrap">${KINDS.filter(z=>z[0]!='spend'||bReady()).map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row"><input name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}${dict?`<button type="button" class="mic${listening?' on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Speak'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
   lastEv()}
 function lastEv(){const le=$('#lastev');if(le)le.innerHTML=kindNow()=='event'&&lastAdd&&S.events[lastAdd]?evRow(S.events[lastAdd]):''}
 A.kind=({k})=>{addKind=k;renderBar();const i=$('#addbar input[name=v]');if(i)i.focus()};
@@ -721,6 +721,10 @@ F.add=f=>{const k=f.dataset.k,inp=f.querySelector('[name=v]'),v=inp.value.trim()
   else if(k=='food'){const[q,nm]=numFirst(v);addFood(nm,x,q);msg=q+' '+nm+' added to food on hand'}
   else if(k=='recipe'){put('recipes',{title:v,ing:[],store:cfg().stores[0],meat:meatOf(v),method:'',steps:''});msg='Recipe added. Add ingredients under Meals, Recipes'}
   else if(k=='chore'){put('chores',{title:v,cat:x,who:'Anyone',rep:'weeks',every:1,start:today(),days:[new Date().getDay()],mday:'',doneOn:''});msg='Added weekly on '+DN[new Date().getDay()]+'. Change it under More, Chores'}
+  else if(k=='spend'){const p=spendParse(v),d=f.querySelector('[name=d]').value||today();if(!p||!p.amt)return toast('Start with the amount, like 12.50 Walmart');if(!x)return toast('Choose a category');
+    if(bMode()=='ynab'){const ac=f.querySelector('[name=ac]').value;if(!ac)return toast('Choose which account paid for it');const b=f.querySelector('.pri');b.disabled=true;toast('Sending to YNAB…');
+      ynSpend(x,ac,p.amt,p.note,d).then(ok=>{b.disabled=false;if(!ok)return;if(inp.value.trim()==v)inp.value='';toast(money(p.amt)+' added to YNAB')});return}
+    put('bspend',{cat:x,amt:p.amt,note:p.note,date:d});msg=money(p.amt)+' added to '+S.bcats[x].name}
   inp.value='';lastEv();toast(msg);inp.focus()};
 
 /* ---------- pop-ups: Add, and the menu under More ---------- */
@@ -732,8 +736,116 @@ A.shut=shut;
 A.addOpen=()=>{addKind=null;renderBar();openD('#addDlg');$('#addbar input[name=v]').focus()};
 A.menu=()=>{$('#menu').innerHTML=`<div class="menu">${MORE.map(([k,n,i])=>`<button data-a="more" data-k="${k}"${view=='more'&&more==k?' class="on" aria-current="page"':''}><span aria-hidden="true">${i}</span><span>${n}</span></button>`).join('')}</div>`+OTHER;openD('#menuDlg')};
 
+/* ---------- budget: a simple one kept in this app, or the person's own YNAB ---------- */
+/* hh-yn holds this phone's choices and YNAB token. It is never part of a backup or a copy to another phone. */
+const YN=Object.assign({mode:'',token:'',plan:'',plans:[],accts:[],acct:'',fav:[],tile:'',cur:'USD',m:null,at:0},(()=>{try{return JSON.parse(localStorage.getItem('hh-yn')||'{}')}catch(e){return{}}})());
+const saveYN=()=>{try{localStorage.setItem('hh-yn',JSON.stringify(YN))}catch(e){}};
+let bm=0,bOpen='',bMv=null,bPick=false,ynBusy=false,ynErr='',ynTry=0,lastSp=null;
+const bMode=()=>YN.mode||(L('bcats').length?'own':''),bReady=()=>bMode()=='ynab'?!!(YN.token&&YN.m):bMode()=='own'&&L('bcats').length>0;
+const money=c=>{try{return(c/100).toLocaleString(undefined,{style:'currency',currency:bMode()=='ynab'?YN.cur:'USD'})}catch(e){return(c/100).toFixed(2)}};
+/* "$1,234.50" -> 123450 cents; null when it isn't an amount */
+const cents=s=>{const t=String(s).replace(/[$,\s]/g,'');return/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(t)?Math.round(+t*100):null};
+const ymAt=n=>{const d=new Date();return ds(new Date(d.getFullYear(),d.getMonth()+n,1)).slice(0,7)};
+/* a changed monthly amount counts from the month it was changed; earlier months keep theirs */
+const amtFor=(c,ym)=>{const k=Object.keys(c.amt||{}).sort();return k.length?c.amt[k.filter(x=>x<=ym).pop()||k[0]]:0};
+const ownRows=ym=>L('bcats').sort(by('name')).map(c=>{const spent=L('bspend').filter(t=>t.cat==c.id&&t.date.slice(0,7)==ym).reduce((s,t)=>s+t.amt,0),base=amtFor(c,ym),mv=(c.mv||{})[ym]||0,set=base+mv;return{id:c.id,name:c.name,base,mv,set,spent,left:set-spent}});
+const ynRows=()=>YN.m?YN.m.cats:[];
+const bRows=()=>bMode()=='ynab'?ynRows():ownRows(ymAt(0));
+const leftTxt=c=>c<0?`<span class="warn">${money(-c)} over</span>`:`<strong>${money(c)}</strong> left`;
+/* the Budget card on Today: whole dollars, so it fits */
+const bTile=()=>{if(!bReady())return['Budget','Set up'];const r=bRows().find(x=>x.id==YN.tile),v=r?r.left:bMode()=='ynab'?YN.m.ready:bRows().reduce((s,x)=>s+x.left,0),w=money(Math.trunc(Math.abs(v)/100)*100).replace(/[.,]00(?=\D*$)/,'');return[r?r.name:'Budget',w+(v<0?' over':r||bMode()=='own'?' left':' to assign')]};
+const bRow=(r,fav)=>{const o=bOpen==r.id,own=bMode()=='own',pct=r.set>0?Math.min(100,Math.max(0,r.spent/r.set*100)):r.spent>0?100:0;
+  return `<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row" style="flex-wrap:nowrap">${own?'':`<button class="x" data-a="bFav" data-id="${esc(r.id)}" aria-pressed="${fav}" aria-label="${fav?'Remove from':'Add to'} favorites: ${esc(r.name)}" style="font-size:20px;min-width:36px;padding:0;color:${fav?'var(--acc)':'var(--mut)'}">${fav?'★':'☆'}</button>`}<button data-a="bOpen" data-id="${esc(r.id)}" aria-expanded="${o}" style="flex:1;border:0;background:none;padding:4px 0;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;font-weight:700"><span>${esc(r.name)}</span><span style="flex:none;font-weight:600;font-size:15px">${leftTxt(r.left)}</span></button></div>${own?`<div class="bar"><i style="width:${pct}%${r.left<0?';background:var(--acc)':''}"></i></div>`:''}${o?bDetail(r):''}</div>`};
+const mvBtn=r=>bMode()=='own'&&bm<0?'':`<p style="margin:0 0 8px"><button data-a="bMove" data-id="${esc(r.id)}">${r.left<0?'Cover this from another category':'Move money out of this'}</button></p>`;
+/* money moved counts for this month only */
+const mvCard=()=>{if(!bMv)return '';const rows=bRows(),o=(sel,ph)=>`<option value="">${ph}</option>${bMode()=='ynab'?`<option value="rta"${sel=='rta'?' selected':''}>Ready to assign (${esc(money(YN.m.ready))})</option>`:''}${rows.map(r=>`<option value="${esc(r.id)}"${sel==r.id?' selected':''}>${esc(r.name)} (${esc(money(r.left))})</option>`).join('')}`;
+  return `<section class="card" id="mv" style="outline:2px solid var(--acc)"><h2>Move money</h2><form data-f="bMove" style="display:grid;gap:8px"><label>From<select name="from" required>${o(bMv.from,'Choose')}</select></label><label>To<select name="to" required>${o(bMv.to,'Choose')}</select></label><label>Amount<input name="amt" inputmode="decimal" placeholder="e.g. 25" value="${bMv.amt?(bMv.amt/100).toFixed(2):''}" autocomplete="off" required></label><div class="row"><button class="pri"${ynBusy?' disabled':''}>Move</button><button type="button" data-a="bMoveX">Cancel</button></div></form></section>`};
+const bDetail=r=>{const own=bMode()=='own',ym=ymAt(own?bm:0);
+  if(own){const tx=L('bspend').filter(t=>t.cat==r.id&&t.date.slice(0,7)==ym).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);
+    return `<p class="mut" style="margin:6px 0">${money(r.spent)} spent of ${money(r.set)}${r.mv?` (${money(Math.abs(r.mv))} moved ${r.mv>0?'in':'out'} this month)`:''}</p>${mvBtn(r)}${tx.map(t=>`<div class="item"><span class="t">${esc(t.note||'Spending')}<br><span class="mut">${esc(fmtD(t.date))}</span></span><span>${money(t.amt)}</span><button class="x" data-a="bsDel" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.note||'spending')} ${money(t.amt)}">✕</button></div>`).join('')}<form data-f="bcat" data-id="${esc(r.id)}" class="row" style="margin:8px 0"><input class="grow" name="name" value="${esc(r.name)}" aria-label="Category name"><input name="amt" inputmode="decimal" value="${(r.base/100).toFixed(2)}" aria-label="Amount each month" style="width:7em"><button class="pri">Save</button><button type="button" data-a="bcDel" data-id="${esc(r.id)}">Delete</button></form>`}
+  return `<p class="mut" style="margin:6px 0">${r.spent<0?money(-r.spent)+' came in':money(r.spent)+' spent'} this month</p>${mvBtn(r)}<form data-f="ynSet" data-id="${esc(r.id)}" class="row" style="margin-bottom:8px"><label class="grow">Assigned this month<input name="amt" inputmode="decimal" value="${(r.set/100).toFixed(2)}"></label><button class="pri" style="align-self:end"${ynBusy?' disabled':''}>Save to YNAB</button></form>`};
+const bTileSel=()=>`<label style="margin:6px 0 10px">Show on the Today screen<select data-bt="tile"><option value="">${bMode()=='ynab'?'Ready to assign':'Total left'}</option>${bRows().map(r=>`<option value="${esc(r.id)}"${YN.tile==r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`;
+const addSpBtn=()=>`<div class="row" style="margin:0 0 12px;flex-wrap:nowrap"><button class="pri grow" data-a="addSpend">+ Add spending</button>${bRows().length>1||bMode()=='ynab'?'<button class="grow" data-a="bMove">Move money</button>':''}</div>${mvCard()}`;
+const ownForm=()=>`<form data-f="bcat" class="row"><input class="grow" name="name" list="bcl" placeholder="Category, e.g. Groceries" aria-label="Category name" autocomplete="off"><input name="amt" inputmode="decimal" placeholder="$ a month" aria-label="Amount each month" style="width:8em"><button class="pri">Add</button></form><datalist id="bcl">${['Groceries','Eating out','Gas','Household','Clothing','Medical','Giving','School','Gifts','Fun'].map(v=>`<option value="${v}">`).join('')}</datalist>`;
+const ynSetup=()=>`<ol style="padding-left:20px;margin:0 0 10px"><li>On this phone, open <a href="https://app.ynab.com/settings" target="_blank" rel="noopener">YNAB's settings</a> in the browser and sign in.</li><li>Under Account Settings, open <strong>Developer Settings</strong>.</li><li>Tap <strong>New Token</strong>, type your YNAB password there, and tap <strong>Generate</strong>.</li><li>Copy the token and paste it here. You only do this once on each phone.</li></ol>${warnP(ynErr)}<form data-f="ynTok" class="row"><input style="flex:1 1 100%" type="password" name="t" placeholder="Paste your YNAB token" aria-label="YNAB token" autocomplete="off" required><button class="pri"${ynBusy?' disabled':''}>${ynBusy?'Connecting…':'Connect'}</button></form><p class="note">Use only your own token, and treat it like a password: anyone who has it can see and change your YNAB. It stays on this phone and is left out of backups. You can cancel it in YNAB anytime. This app is not made by or connected with YNAB.</p>`;
+X.budget=()=>{const m=bMode();
+  if(!m||bPick)return card('My own budget',`<p style="margin-top:0">Set an amount for each category. Type in what you spend, and see what's left.</p><button class="pri" data-a="bUse" data-k="own">${L('bcats').length?'Use my own budget':'Start my own budget'}</button>`)
+    +card('My YNAB','<p style="margin-top:0">Already pay for YNAB? See it here, add spending and change what you\'ve assigned.</p><button class="pri" data-a="bUse" data-k="ynab">Use my YNAB</button>')+card('Monarch or another budget app','<p style="margin:0 0 8px">Monarch doesn\'t offer a way for an app like this one to sign in yet, so its budget can\'t show here. You can open it, or use your own budget above.</p><p><a href="https://app.monarch.com" target="_blank" rel="noopener">Open Monarch</a></p>')+(m?'<p style="text-align:center"><button data-a="bPick">Cancel</button></p>':'');
+  const sw=`<p style="text-align:center"><button data-a="bPick">Switch budget type</button></p>`;
+  if(m=='own'){const ym=ymAt(bm),rows=ownRows(ym),tot=rows.reduce((s,r)=>({set:s.set+r.set,left:s.left+r.left}),{set:0,left:0});
+    if(!rows.length)return card('Start your budget',`<p style="margin-top:0">Add your first category and how much you plan to spend on it each month.</p>${ownForm()}`)+sw;
+    return `<div class="row wk"><button data-a="bm" data-n="-1" aria-label="Previous month">‹</button><strong class="grow">${pd(ym+'-01').toLocaleDateString(undefined,{month:'long',year:'numeric'})}</strong><button data-a="bm" data-n="1" aria-label="Next month"${bm>=0?' disabled':''}>›</button></div>`+(bm==0?addSpBtn():'')
+      +`<section class="card"><h2><span>${leftTxt(tot.left)}</span><span class="mut">of ${money(tot.set)}</span></h2>${rows.map(r=>bRow(r)).join('')}</section>`+card('Add a category',ownForm())+`<section class="card">${bTileSel()}<p class="note">Each month starts fresh. Your budget is kept on this phone and is part of your backup.</p></section>`+sw}
+  if(!YN.token)return card('Connect YNAB',ynSetup())+sw;
+  if(!YN.m)return card('YNAB',`${ynBusy?'<p class="mut">Getting your YNAB…</p>':warnP(ynErr)+'<button class="pri" data-a="ynPull">Try again</button>'}`)+`<p style="text-align:center"><button data-a="ynOff">Disconnect YNAB</button></p>`+sw;
+  const rows=ynRows(),fav=rows.filter(r=>YN.fav.includes(r.id)),gr=[...new Set(rows.map(r=>r.group))],t=new Date(YN.at);
+  return `<div class="row" style="margin:0 0 12px;flex-wrap:nowrap"><span class="mut grow" role="status">${ynBusy?'Talking to YNAB…':(ynErr?esc(ynErr)+' ':'')+'YNAB as of '+(ds(t)==today()?'':esc(fmtD(ds(t)))+', ')+fmtT(hm(t))}</span><button data-a="ynPull"${ynBusy?' disabled':''}>Update</button></div>`+addSpBtn()
+    +(lastSp?`<section class="card"><div class="item"><span class="t">${esc(lastSp.txt)}</span><button data-a="ynUndo"${ynBusy?' disabled':''}>Undo</button></div></section>`:'')
+    +card('Ready to assign',`<p style="font-size:26px;font-weight:900;margin:0 0 4px"${YN.m.ready<0?' class="warn"':''}>${money(YN.m.ready)}</p>`)
+    +(fav.length?`<section class="card"><h2>Favorites</h2>${fav.map(r=>bRow(r,true)).join('')}</section>`:'<p class="note">Tap ☆ beside a category to keep it at the top.</p>')
+    +gr.map(g=>{const rs=rows.filter(r=>r.group==g);return `<details class="card"${rs.some(r=>r.id==bOpen&&!YN.fav.includes(r.id))||bGr[g]?' open':''} data-gr="${esc(g)}"><summary>${esc(g)}</summary>${rs.map(r=>bRow(r,YN.fav.includes(r.id))).join('')}</details>`}).join('')
+    +`<section class="card">${YN.plans.length>1?`<label style="margin-bottom:8px">YNAB plan<select data-bt="plan">${YN.plans.map(p=>`<option value="${esc(p.id)}"${p.id==YN.plan?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}${bTileSel()}<button data-a="ynOff">Disconnect YNAB</button><p class="note">Spending you add goes straight into YNAB. This app is not made by or connected with YNAB.</p></section>`+sw};
+const bGr={};
+document.addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.gr;if(g!=null)bGr[g]=e.target.open},true);
+/* ---- YNAB: amounts there are thousandths, here they are cents ---- */
+const ynMsg=(e,wrote)=>e.s==401?'YNAB didn\'t accept the token. Disconnect, then paste a new one.':e.s==403?'YNAB refused. Check that your YNAB subscription is active.':e.s==429?'YNAB limits how often an app can ask. Try again in an hour.':e.s?'YNAB could not do that'+(e.d?': '+e.d:'.')
+  :wrote?'The connection dropped, so this may or may not have saved. Check YNAB before trying again.':navigator.onLine?'Could not reach YNAB. Try again.':'No internet right now.';
+async function yn(path,method='GET',body){let r;try{r=await fetch('https://api.ynab.com/v1'+path,{method,cache:'no-store',headers:Object.assign({Authorization:'Bearer '+YN.token},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined})}catch(e){throw{s:0}}
+  let j=null;try{j=await r.json()}catch(e){if(r.ok)throw{s:0}}if(!r.ok)throw{s:r.status,d:j&&j.error&&j.error.detail};return j.data}
+async function ynLoad(){const id=encodeURIComponent(YN.plan),[a,b]=await Promise.all([yn('/plans/'+id+'/months/'+today().slice(0,7)+'-01'),yn('/plans/'+id+'/accounts')]),c=v=>Math.round(v/10);
+  YN.accts=b.accounts.filter(x=>!x.deleted&&!x.closed&&x.on_budget).map(x=>({id:x.id,name:x.name}));if(!YN.accts.some(x=>x.id==YN.acct))YN.acct='';
+  YN.m={ready:c(a.month.to_be_budgeted),cats:a.month.categories.filter(x=>!x.deleted&&!x.hidden&&!x.internal&&x.category_group_name!='Internal Master Category').map(x=>({id:x.id,name:x.name,group:x.category_group_name||'Categories',set:c(x.budgeted),spent:-c(x.activity),left:c(x.balance)}))};YN.at=Date.now();saveYN()}
+/* one YNAB job at a time; then the page is refreshed from YNAB */
+async function ynJob(job,wrote){if(ynBusy){toast('Still talking to YNAB. Try again in a moment.');return false}ynBusy=true;ynErr='';ynTry=Date.now();render();let ok=true;
+  try{if(job)await job()}catch(e){ok=false;ynErr=ynMsg(e,wrote);if(e.s==null)ynErr='Something went wrong. Try again.'}
+  if(ok&&YN.token)try{await ynLoad()}catch(e){ynErr=(wrote?'Saved, but the numbers here are not updated yet. ':'')+ynMsg(e)}
+  ynBusy=false;if(!ok&&ynErr)toast(ynErr);render();return ok}
+function autoYN(){if(bMode()=='ynab'&&YN.token&&navigator.onLine&&!ynBusy&&Date.now()-Math.max(YN.at,ynTry)>3e5)ynJob()}
+async function ynSpend(cat,acct,amt,note,date){const c=ynRows().find(x=>x.id==cat),ac=YN.accts.find(x=>x.id==acct);if(!c||!ac)return false;YN.acct=acct;saveYN();
+  return ynJob(async()=>{const d=await yn('/plans/'+encodeURIComponent(YN.plan)+'/transactions','POST',{transaction:{account_id:acct,date,amount:-amt*10,payee_name:note?note.slice(0,200):null,category_id:cat,cleared:'uncleared',approved:true}});
+    lastSp={id:d.transaction.id,txt:money(amt)+(note?' '+note:'')+' added to '+c.name+', from '+ac.name}},true)}
+const A_BUD={
+  bUse:({k})=>{YN.mode=k;bMv=null;bPick=false;ynErr='';bOpen='';YN.tile='';saveYN();render(true);if(k=='ynab')autoYN()},
+  bPick:()=>{bPick=!bPick;render(true);scrollTo(0,0)},
+  bm:({n})=>{bm=Math.min(0,bm+ +n);bMv=null;bOpen='';render(true)},
+  bOpen:({id})=>{bOpen=bOpen==id?'':id;render(true)},
+  bFav:({id})=>{YN.fav=YN.fav.includes(id)?YN.fav.filter(x=>x!=id):[...YN.fav,id];saveYN();render(true)},
+  bsDel:({id})=>{if(!sure('bs'+id))return;del('bspend',id);toast('Deleted')},
+  bcDel:({id})=>{if(!sure('bc'+id))return;L('bspend').filter(t=>t.cat==id).forEach(t=>del('bspend',t.id));bOpen='';del('bcats',id);toast('Category and its spending deleted')},
+  bMove:({id})=>{const r=id&&bRows().find(x=>x.id==id);bMv=r?r.left<0?{to:id,from:'',amt:-r.left}:{from:id,to:''}:{from:'',to:''};render(true);const m=document.getElementById('mv');if(m)m.scrollIntoView({block:'center'})},
+  bMoveX:()=>{bMv=null;render(true)},
+  addSpend:()=>{A.addOpen();A.kind({k:'spend'})},
+  ynPull:()=>{ynJob()},
+  ynUndo:()=>{const l=lastSp;if(l)ynJob(async()=>{await yn('/plans/'+encodeURIComponent(YN.plan)+'/transactions/'+encodeURIComponent(l.id),'DELETE');lastSp=null},true).then(ok=>ok&&toast('Taken back out of YNAB'))},
+  ynOff:()=>{if(!sure('ynoff'))return;Object.assign(YN,{token:'',plan:'',plans:[],accts:[],acct:'',fav:[],tile:'',m:null,at:0});lastSp=null;ynErr='';bOpen='';saveYN();render(true);toast('YNAB disconnected. You can also delete the token in YNAB.')}};
+const F_BUD={
+  bMove:async f=>{const v=fd(f),a=cents(v.amt),nm=i=>i=='rta'?'Ready to assign':(bRows().find(r=>r.id==i)||{}).name;if(!v.from||!v.to)return toast('Choose both categories');if(v.from==v.to)return toast('Choose two different categories');if(!a)return toast('Type an amount, like 25');
+    const msg=money(a)+' moved from '+nm(v.from)+' to '+nm(v.to);
+    if(bMode()=='own'){const ym=ymAt(0),ad=(i,x)=>{const c=S.bcats[i];put('bcats',Object.assign({},c,{mv:Object.assign({},c.mv,{[ym]:((c.mv||{})[ym]||0)+x})}),true)};ad(v.from,-a);ad(v.to,a);bMv=null;render(true);return toast(msg)}
+    bMv={from:v.from,to:v.to,amt:a};document.activeElement.blur();
+    /* YNAB moves money by changing what is assigned to each side, so start from its newest numbers and put the first side back if the second fails */
+    const at='/plans/'+encodeURIComponent(YN.plan)+'/months/'+today().slice(0,7)+'-01/categories/',pa=(i,x)=>yn(at+encodeURIComponent(i),'PATCH',{category:{budgeted:x}}),now=async i=>(await yn(at+encodeURIComponent(i))).category.budgeted;
+    if(await ynJob(async()=>{const fr=v.from!='rta',to=v.to!='rta',[x,y]=await Promise.all([fr?now(v.from):0,to?now(v.to):0]);
+      if(fr)await pa(v.from,x-a*10);
+      if(to)try{await pa(v.to,y+a*10)}catch(e){if(!fr)throw e;let back=false;if(e.s)try{await pa(v.from,x);back=true}catch(z){}throw{s:back?400:0,d:'nothing was moved'}}},true)){bMv=null;render(true);toast(msg)}},
+  bcat:f=>{const v=fd(f),n=v.name.trim(),a=cents(v.amt),id=f.dataset.id;if(!n)return toast('Type a category name');if(a==null)return toast('Type an amount, like 400');
+    if(L('bcats').some(c=>c.id!=id&&c.name.toLowerCase()==n.toLowerCase()))return toast('You already have '+n);
+    const o=id?S.bcats[id]:{amt:{}};YN.mode='own';saveYN();put('bcats',Object.assign({},o,{name:n,amt:Object.assign({},o.amt,{[ymAt(id?bm:0)]:a})}));if(id)bOpen='';render(true);toast(id?'Saved':n+' added')},
+  ynTok:async f=>{const t=f.t.value.trim();if(!t||ynBusy)return;YN.token=t;
+    const ok=await ynJob(async()=>{const d=await yn('/plans');YN.plans=d.plans.map(p=>({id:p.id,name:p.name,cur:(p.currency_format||{}).iso_code||'USD',at:p.last_modified_on||''})).sort((a,b)=>b.at.localeCompare(a.at));if(!YN.plans.length)throw{s:404,d:'no plan was found in this account'};YN.plan=YN.plans[0].id;YN.cur=YN.plans[0].cur});
+    if(!ok){YN.token='';saveYN();if(/token/.test(ynErr))ynErr='YNAB didn\'t accept that token. Copy it again, or make a new one.';render(true);return}
+    YN.mode='ynab';saveYN();render(true);toast('YNAB connected')},
+  ynSet:async f=>{const a=cents(f.amt.value),id=f.dataset.id;if(a==null)return toast('Type an amount, like 400');document.activeElement.blur();
+    if(await ynJob(()=>yn('/plans/'+encodeURIComponent(YN.plan)+'/months/'+today().slice(0,7)+'-01/categories/'+encodeURIComponent(id),'PATCH',{category:{budgeted:a*10}}),true)){bOpen='';render(true);toast('Saved to YNAB')}}};
+Object.assign(A,A_BUD);Object.assign(F,F_BUD);
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.bt;if(k=='tile'){YN.tile=e.target.value;saveYN();toast('Saved')}
+  if(k=='plan'){const p=YN.plans.find(x=>x.id==e.target.value);Object.assign(YN,{plan:p.id,cur:p.cur,m:null,at:0,fav:[],tile:'',acct:''});lastSp=null;saveYN();e.target.blur();ynJob()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(view=='today'||view=='more'&&more=='budget'))autoYN()});
+/* "12.50 Walmart" or "Walmart 12.50" */
+const spendParse=v=>{const w=v.trim().split(/\s+/),i=cents(w[0])!=null?0:cents(w[w.length-1])!=null?w.length-1:-1;return i<0?null:{amt:cents(w[i]),note:w.filter((_,j)=>j!=i).join(' ')}};
+
 /* ---------- custom names ---------- */
-const TILE_DEF=[['sup','Supper'],['cal','Today'],['todo','To-dos'],['shop','Shop'],['food','Food'],['chore','Chores'],['school','School']];
+const TILE_DEF=[['sup','Supper'],['cal','Today'],['todo','To-dos'],['shop','Shop'],['food','Food'],['chore','Chores'],['school','School'],['budget','Budget']];
 const namesCard=()=>{const inp=(k,d)=>`<label style="font-weight:600">${esc(d)}<input name="${k}" value="${esc((cfg().names||{})[k]||'')}" placeholder="${esc(d)}"></label>`,grid=a=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${a.join('')}</div>`;
   return `<section class="card" id="names"><h2>Names</h2><p class="note" style="margin-top:0">Type your own name for anything below, or leave a box empty to keep the usual name. Stores are renamed under Shop, then Your stores; chore areas with the ✎ on the Chores page.</p><form data-f="names" style="display:grid;gap:12px">
   <div><strong>Food kinds</strong>${grid(FK.map(f=>inp('food.'+f,f)))}</div>
@@ -754,7 +866,7 @@ function render(force){if(!force&&busy()){dirty=true;return}dirty=false;
   $('#hday').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
   $('#htitle').textContent=view=='today'?NM('tab.home','Home'):view=='more'?MORE.find(m=>m[0]==more)[1]:NM('tab.'+view,VIEWS.find(v=>v[0]==view)[1]);
   $('#main').innerHTML=V[view]();lastEv();
-  if(view=='today'||view=='calendar')autoG()}
+  if(view=='today'||view=='calendar')autoG();if(view=='today'||view=='more'&&more=='budget')autoYN()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!busy())render()},60));
 const M2=document;
 M2.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();const f=A[b.dataset.a];if(f)f(b.dataset,b)});
