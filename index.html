@@ -16,6 +16,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body:has(>div[style*="position: fixed"]){padding-bottom:calc(210px + env(safe-area-inset-bottom))} /* room to scroll past the install and backup bars */
 h1,h2,h3{font-family:Nunito,system-ui,sans-serif;font-weight:900;line-height:1.1;margin:0}
 a{color:var(--acc);font-weight:700}
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
@@ -28,7 +29,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:700}
 </style></head><body>
 
 <style>
-header{background:var(--band);color:var(--bink);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-radius:0 0 22px 22px}
+header{background:var(--band);color:var(--bink);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-radius:0 0 18px 18px;position:sticky;top:0;z-index:4}
 header .hr{display:flex;align-items:center;gap:6px;max-width:720px;margin:auto}
 header .ht{flex:1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 header h1{font-size:24px}
@@ -37,22 +38,29 @@ header h1{font-size:24px}
 .hb{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:light-dark(rgba(255,255,255,.6),rgba(0,0,0,.25));color:var(--bink)}
 .hb svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<header><div class="hr"><div class="ht"><h1 id="htitle">Today</h1><span id="hday"></span></div><span id="sync">…</span></div><div id="addbar"></div></header>
+<header><div class="hr"><div class="ht"><h1 id="htitle">Today</h1><span id="hday"></span></div><span id="sync">…</span><button class="pri" id="addbtn" data-a="addOpen" aria-haspopup="dialog">+ Add</button></div></header>
 
 <style>
-#addbar{padding:8px 0 0}
-#addbar input,#addbar select{background:light-dark(#fff,#1b1518);border-color:transparent}
-.abw{max-width:720px;margin:auto}
+#addbtn{min-height:40px;border-radius:99px;padding:0 16px;font-weight:800;white-space:nowrap}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;flex-wrap:nowrap}
 .chips.wrap{flex-wrap:wrap}
 .chip{flex:none;min-height:40px;border-radius:99px;padding:0 14px;font-size:15px}
 .chip{background:var(--card);border-color:var(--line);color:var(--ink)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
-header .chip{background:light-dark(rgba(255,255,255,.55),rgba(0,0,0,.2));border-color:transparent}
-header .chip.on{background:var(--acc);color:var(--onacc)}
-#addbar select{width:auto;max-width:7.5em}
+.sheet{border:0;padding:0;color:var(--ink);background:var(--card);width:min(100%,560px);max-width:none;max-height:88dvh;overflow:auto;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+.sheet::backdrop{background:rgba(30,12,20,.5)}
+.sheet>div{padding:14px 16px 16px}
+.sheet h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#addDlg{margin:0 auto auto;border-radius:0 0 20px 20px;padding-top:env(safe-area-inset-top)}
+#menuDlg{margin:auto auto 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+#addbar form{margin-top:12px}#addbar input[name=v]{flex:1 1 100%}#addbar select,#addbar input[name=x]{flex:1 1 7em;width:auto}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.menu button{display:flex;align-items:center;gap:8px;text-align:left;min-height:54px;padding:6px 10px;font-weight:800;line-height:1.2}
+.menu button.on{border-color:var(--acc);color:var(--acc)}
+.menu button span:first-child{font-size:20px}.menu button:last-child{grid-column:1/-1}
+#menuDlg .oapps{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-top:8px}
 #addbar .prev:empty{display:none}
-.mic{min-width:46px;padding:0;display:grid;place-items:center;border-radius:12px;background:light-dark(#fff,#1b1518);border-color:transparent;color:var(--acc)}
+.mic{min-width:46px;padding:0;display:grid;place-items:center;border-radius:12px;color:var(--acc)}
 .mic.on{background:var(--acc);color:var(--onacc);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.6}}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -108,6 +116,8 @@ nav a.on{color:var(--acc)}nav a.on svg{background:light-dark(#fbe3ea,#3f2530);bo
 #toast.on{opacity:1}
 </style>
 <nav id="nav" aria-label="Sections"></nav>
+<dialog id="addDlg" class="sheet" aria-labelledby="addh"><div><h2 id="addh">Add something<button data-a="shut">Done</button></h2><div id="addbar"></div></div></dialog>
+<dialog id="menuDlg" class="sheet" aria-labelledby="menuh"><div><h2 id="menuh">Menu<button data-a="shut">Close</button></h2><div id="menu"></div></div></dialog>
 <div id="toast" role="status"></div>
 
 <script src="config.js"></script>
@@ -291,7 +301,7 @@ V.today=()=>{const d=today(),ev=evOn(d),ml=L('meals').filter(m=>m.date==d),td=L(
   +card('To-dos due',td.length?td.map(todoRow).join(''):'<p class="mut">Nothing due today.</p>','<a href="#todos">All</a>')
   +card('Chores',ch.length?ch.map(c=>choreRow(c,d)).join(''):'<p class="mut">No chores due. <a href="#more" data-a="more" data-k="chores">Set up chores</a></p>')
   +(sc.length?card('School today',sc.map(schoolRow).join('')):'')
-  +lowCard()+`<p style="text-align:center;margin:6px 0 14px"><a href="#more" data-a="more" data-k="ideas">💡 Request a feature</a></p>`+OTHER};
+  +lowCard()+`<p style="text-align:center;margin:6px 0 14px"><a href="#more" data-a="more" data-k="ideas">💡 Request a feature</a></p>`};
 const tiles=()=>{const d=today(),ev=evOn(d).length+gList(d).length,td=L('todos').filter(t=>!t.done&&t.due&&t.due<=d).length,ml=L('meals').filter(m=>m.date==d),sup=ml.find(m=>m.slot=='Dinner')||ml[0],sh=L('shop').filter(s=>!s.done).length,mr=meatRows(),pr=pantryRows(),ch=L('chores').filter(c=>choreDue(c,d)&&c.doneOn!=d).length,sc=L('school').filter(a=>a.date==d&&!a.done).length,ml2=mr.filter(r=>r.low).length,pl=pr.filter(r=>r.low).length;
   const TI={"sup":'<path d="M4 11h16a8 8 0 0 1-16 0zM2 11h20M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>', "cal":'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', "todo":'<path d="M4 7l2 2 4-4M4 15l2 2 4-4M13 8h8M13 16h8"/>', "shop":'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>', "food":'<path d="M7 3h10v4H7zM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 12h6"/>', "chore":'<path d="M3 11l9-7 9 7M5 10v10h14V10"/>', "school":'<path d="M4 6l8-3 8 3-8 3zM7 8v5c0 1.5 2.5 3 5 3s5-1.5 5-3V8"/>', "mail":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'},lowN=lowList().length,on=cfg().tiles;
   const t=[['sup','meals','plan',SLN('Dinner'),sup?sup.title:'Not planned',''],['cal','calendar','','Today',ev,''],['todo','todos','','To-dos',td,''],['shop','shop','','Shop',sh,''],['food','meals','food','Food',mr.reduce((s,r)=>s+(+r.qty||0),0)+pr.reduce((s,r)=>s+(+r.qty||0),0),lowN?lowN+' low':''],['chore','more','chores','Chores',ch,''],['school','more','school','School',sc,'']].filter(x=>on.includes(x[0]));
@@ -334,8 +344,9 @@ V.shop=()=>{const c=cfg(),it=L('shop'),st=[...new Set([...c.stores,...it.map(i=>
   +`<details class="card"><summary>Your stores</summary>${c.stores.map((s,i)=>`<form data-f="storeRen" data-i="${i}" class="item" style="gap:6px"><input class="grow" name="n" value="${esc(s)}" aria-label="Store name"><button>Rename</button>${i?`<button type="button" class="x" data-a="storeUp" data-i="${i}" aria-label="Move up">↑</button>`:''}<button type="button" class="x" data-a="storeDel" data-i="${i}" aria-label="Remove store">✕</button></form>`).join('')}<form data-f="store" class="row" style="margin:8px 0"><input class="grow" name="s" placeholder="Add a store, e.g. Aldi" required aria-label="New store"><button>Add</button></form><p class="note">Type a new name and tap Rename; items on the list move with it. The order here is the order on the list.</p></details>`};
 
 /* other apps from jeremy333 */
-const OTHER='<details class="card oapps"><summary>📱 Other apps from jeremy333</summary>'+[['Table Games','table-games',"Card and board games across everyone's phones, with computer players. Works offline."],['Rook Score','Rook-Score','Simple scorekeeper for Rook: bids, moons and running totals.'],['Iron Sharpens','Iron_Sharpens','Daily habits with accountability partners.']].map(([n,p,d])=>`<a href="https://jeremy333.github.io/${p}/" target="_blank" rel="noopener"><strong>${n}</strong><span class="mut">${d}</span></a>`).join('')+'</details>';
-V.more=()=>`<div class="seg">${[['accounts','My calendar'],['chores','Chores'],['school','School'],['groups','Commitments'],['budget','Budget'],['data','Data and settings'],['ideas','Request a feature']].map(([k,n])=>`<button class="${more==k?'on':''}" data-a="more" data-k="${k}">${n}</button>`).join('')}</div>`+X[more]();
+const OTHER='<details class="oapps"><summary>📱 Other apps from jeremy333</summary>'+[['Table Games','table-games',"Card and board games across everyone's phones, with computer players. Works offline."],['Rook Score','Rook-Score','Simple scorekeeper for Rook: bids, moons and running totals.'],['Iron Sharpens','Iron_Sharpens','Daily habits with accountability partners.']].map(([n,p,d])=>`<a href="https://jeremy333.github.io/${p}/" target="_blank" rel="noopener"><strong>${n}</strong><span class="mut">${d}</span></a>`).join('')+'</details>';
+const MORE=[['chores','Chores','🧹'],['school','School','📚'],['groups','Commitments','🤝'],['budget','Budget','💵'],['accounts','My calendar','📅'],['data','Settings','⚙️'],['ideas','Request a feature','💡']];
+V.more=()=>X[more]();
 const stat=v=>v==null?'<span class="mut">Not checked yet</span>':v===true?'<span class="tag" style="background:var(--ok);color:#fff">Connected</span>':`<span class="mut">${esc(v)}</span>`;
 X.accounts=()=>{const p=mp(),sel=p.cals.length?p.cals:['primary'];if(!(window.HOME_CONFIG||{}).googleClientId)return card('Calendar','<p style="margin-top:0">Google Calendar isn\'t switched on for this app yet. Whoever set up the app turns it on once by adding a Google client ID (see the setup steps). Everything else works without it.</p>');
   return `<section class="card"><h2>Your calendar</h2><p style="margin-top:0">${meName?'Signed in as <strong>'+esc(meName)+'</strong>. ':''}These settings are yours alone: each person links their own Google Calendar.</p></section>`
@@ -370,7 +381,7 @@ X.chores=()=>{const c=cfg(),d=today(),cats=c.choreCats,rows=L('chores').filter(x
   <div class="rw"><strong style="font-size:14px">On these days</strong><div class="chips wrap" style="margin-top:6px">${DN.map((n,i)=>`<label class="chip" style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="days" value="${i}" style="width:20px;min-height:20px"${i==new Date().getDay()?' checked':''}>${n}</label>`).join('')}</div></div>
   <label class="rm" hidden>Day of the month<input type="number" name="mday" min="1" max="28" value="${Math.min(28,new Date().getDate())}"></label>
   <p class="note" style="margin:0">"Every" sets the gap: every 2 weeks, every 3 days, every 6 months.</p><button class="pri">Save chore</button></form></section>`};
-X.school=()=>{const c=cfg();if(!c.kids.length)return card('Homeschool',"<p>Add your children's names in Data and settings to start tracking lessons and progress.</p><p><button data-a=\"more\" data-k=\"data\">Open settings</button></p>");
+X.school=()=>{const c=cfg();if(!c.kids.length)return card('Homeschool',"<p>Add your children's names in Settings to start tracking lessons and progress.</p><p><button data-a=\"more\" data-k=\"data\">Open settings</button></p>");
   const s=weekStart(wk),e=add(s,6),wa=L('school').filter(a=>a.date>=s&&a.date<=e);
   return wkNav()+c.kids.map(k=>{const ka=wa.filter(a=>a.kid==k),subs=[...new Set(ka.map(a=>a.subj))];
     return card(esc(k),(subs.length?subs.map(sb=>{const t=ka.filter(a=>a.subj==sb),dn=t.filter(a=>a.done).length;return `<div style="margin:6px 0"><div class="row"><span class="grow">${esc(sb)}</span><span class="mut">${dn} of ${t.length}</span></div><div class="bar"><i style="width:${Math.round(dn/t.length*100)}%"></i></div></div>`}).join(''):'<p class="mut">Nothing assigned this week.</p>')+ka.sort(by('date')).map(schoolRow).join(''))}).join('')
@@ -412,9 +423,9 @@ F.catRen=f=>{const i=+f.dataset.i,a=[...cfg().choreCats],old=a[i],n=fd(f).n.trim
 A.catUp=({i})=>{const a=[...cfg().choreCats];i=+i;[a[i-1],a[i]]=[a[i],a[i-1]];setCats(a)};
 A.catDel=({i})=>{if(!sure('c'+i))return;const a=cfg().choreCats,old=a[+i],rest=a.filter((x,j)=>j!=+i);if(!rest.length)return toast('Keep at least one area');L('chores').filter(x=>(x.cat||'House')==old).forEach(x=>put('chores',Object.assign({},x,{cat:rest[0]}),true));if(choreCat==old)choreCat='All';setCats(rest)};
 A.mtab=({k})=>{mtab=k;if(view!='meals')location.hash='meals';else render(true)};
-A.more=({k})=>{more=k;if(view!='more')location.hash='more';else render(true)};
+A.more=({k})=>{shut();more=k;if(view!='more')location.hash='more';else{render(true);scrollTo(0,0)}};
 A.evOpen=({id})=>{openEv=openEv==id?null:id;render(true)};
-A.gcal=async({id})=>{const e=S.events[id];if(!mp().calConnected){more='accounts';location.hash='more';toast('Connect your calendar first');return}
+A.gcal=async({id})=>{const e=S.events[id];if(!mp().calConnected){shut();more='accounts';location.hash='more';toast('Connect your calendar first');return}
   try{if(await gcalAdd(e)){patch('events',id,{gcal:true});toast('Added to your Google Calendar');pullG()}else toast(NOVIEW)}catch(err){toast(errMsg(err,'Google Calendar'))}};
 A.evDel=({id})=>{openEv=null;if(lastAdd==id)lastAdd=null;del('events',id)};
 A.todo=({id})=>patch('todos',id,{done:!S.todos[id].done});
@@ -614,7 +625,7 @@ M.food=()=>{const mr=meatRows(),pr=pantryRows(),show=k=>foodKind=='All'||foodKin
   return lowCard()+`<div class="chips">${['All',...FK].map(k=>`<button class="chip${foodKind==k?' on':''}" data-a="fk" data-k="${k}" aria-pressed="${foodKind==k}">${esc(k=='All'?'All':NM('food.'+k,k))}</button>`).join('')+'<button class="chip" data-a="editNames" aria-label="Rename" style="padding:0 12px">✎</button>'}</div>`
   +(show('Meat')&&mr.length?card(esc(NM('food.Meat','Meat')),mr.map(mRow).join('')):'')
   +['Canned','Frozen','Pantry'].filter(show).map(k=>{const rs=pr.filter(p=>p.kind==k);return rs.length?card(esc(NM('food.'+k,k)),rs.map(pRow).join('')):''}).join('')
-  +(mr.length+pr.length?'':'<p class="mut">Nothing counted yet. Use Food in the bar at the top, or answer the menu questions.</p>')
+  +(mr.length+pr.length?'':'<p class="mut">Nothing counted yet. Tap + Add, then Food, or answer the menu questions.</p>')
   +`<details class="card"><summary>Add food with more detail</summary><form data-f="food" style="display:grid;gap:8px"><div class="row"><input class="grow" name="name" placeholder="e.g. Ground beef, Green beans" required aria-label="Food"><select name="kind" style="width:auto" aria-label="Kind">${opts(FK,foodKind=='All'?'Meat':foodKind)}</select></div><div class="row"><label class="grow">How many<input type="number" name="qty" min="0" step="1" value="1"></label><label class="grow">Low at<input type="number" name="low" min="0" step="1"></label><label class="grow">Lb each (meat)<input type="number" name="lbs" min="0" step="0.25"></label></div><button class="pri">Add</button></form></details>`};
 A.fk=({k})=>{foodKind=k;render(true)};
 F.food=f=>{const v=fd(f);addFood(v.name.trim(),v.kind,+v.qty||0,v.lbs?+v.lbs:'',v.low===''?undefined:+v.low);toast('Food on hand updated')};
@@ -655,7 +666,7 @@ let dict=null,listening=false,heard='';
   dict.onPartial(({text})=>{if(micMode=='req'){const a=$('#reqt');if(a)a.value=(reqBase+' '+heard+' '+text).trim();return}const i=$('#addbar input[name=v]');if(i)i.value=(heard+' '+text).trim()});
   dict.onFinal(({text})=>{heard=(heard+' '+text).trim();if(micMode=='req'){const a=$('#reqt');if(a)a.value=(reqBase+' '+heard).trim();return}const i=$('#addbar input[name=v]');if(i)i.value=heard});
   dict.onState(({state})=>{const was=listening;listening=state=='listening';if(was&&!listening){const t=heard;heard='';if(micMode=='req'){micMode='bar';reqDraft=(reqBase+' '+t).trim();renderBar();render(true);return}renderBar();if(t)voiceCommand(t)}else if(listening!=was)renderBar()});
-  renderBar()}}}catch(e){dict=null}})();
+  const was=$('#addbar input[name=v]'),t=was?was.value:'',f=was==document.activeElement;renderBar();const i=$('#addbar input[name=v]');i.value=t;if(f)i.focus()}}}catch(e){dict=null}})(); /* the mic turns up late: keep what was typed */
 A.mic=()=>{if(!dict)return toast('Voice is not available on this device');if(listening){dict.stop().catch(()=>{});return}
   heard='';const p=dict.start();listening=true;renderBar();toast('Listening… say what to add');
   Promise.resolve(p).catch(e=>{listening=false;renderBar();toast(e&&e.code=='not_granted'?'Microphone not allowed. Type instead, or allow the mic in your phone settings.':'Could not start listening. Tap the mic to try again.')})};
@@ -686,7 +697,7 @@ function voiceCommand(raw){const t=raw.trim().replace(/[.!?]+$/,'');if(!t)return
   if(k=='todo')return todo(t);
   if(inp){inp.value=t;inp.focus()}say(t,'Check it, then tap Add')}
 
-/* ---------- quick-add bar at the top of every page ---------- */
+/* ---------- quick add: the Add button on every page opens it ---------- */
 const KINDS=[['shop','Shopping'],['todo','To-do'],['event','Calendar'],['meal','Meal'],['food','Food'],['recipe','Recipe'],['chore','Chore']];
 const PH={shop:'Item, e.g. 2 gal milk',todo:'What needs doing',event:'e.g. Piano lesson Tue 3pm',meal:'e.g. Pancakes or Pot roast',food:'e.g. 4 ground beef or 12 green beans',recipe:'Recipe name',chore:'e.g. Sweep the porch'};
 let addKind=null;
@@ -697,7 +708,7 @@ function renderBar(){const k=kindNow(),c=cfg();let x='';
   if(k=='chore')x=`<select name="x" aria-label="Area">${opts(c.choreCats,c.choreCats[0])}</select>`;
   if(k=='food')x=`<select name="x" aria-label="Kind">${FK.map(f=>`<option value="${f}">${esc(NM('food.'+f,f))}</option>`).join('')}</select>`;
   if(k=='todo')x='<input type="date" name="x" aria-label="Due date" style="width:auto">';
-  $('#addbar').innerHTML=`<div class="abw"><div class="chips">${KINDS.map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row" style="flex-wrap:nowrap"><input class="grow" name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}${dict?`<button type="button" class="mic${listening?' on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Speak'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
+  $('#addbar').innerHTML=`<div><div class="chips wrap">${KINDS.map(([v,n])=>`<button type="button" class="chip${v==k?' on':''}" data-a="kind" data-k="${v}" aria-pressed="${v==k}">${n}</button>`).join('')}</div><form data-f="add" data-k="${k}" class="row"><input name="v" ${k=='event'?'id="qa" ':''}placeholder="${esc(PH[k])}" autocomplete="off" aria-label="Add ${esc(KINDS.find(z=>z[0]==k)[1])}">${x}${dict?`<button type="button" class="mic${listening?' on':''}" data-a="mic" aria-label="${listening?'Stop listening':'Speak'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<button class="pri">Add</button></form><div class="prev" id="qap"></div><div id="lastev"></div></div>`;
   lastEv()}
 function lastEv(){const le=$('#lastev');if(le)le.innerHTML=kindNow()=='event'&&lastAdd&&S.events[lastAdd]?evRow(S.events[lastAdd]):''}
 A.kind=({k})=>{addKind=k;renderBar();const i=$('#addbar input[name=v]');if(i)i.focus()};
@@ -711,6 +722,15 @@ F.add=f=>{const k=f.dataset.k,inp=f.querySelector('[name=v]'),v=inp.value.trim()
   else if(k=='recipe'){put('recipes',{title:v,ing:[],store:cfg().stores[0],meat:meatOf(v),method:'',steps:''});msg='Recipe added. Add ingredients under Meals, Recipes'}
   else if(k=='chore'){put('chores',{title:v,cat:x,who:'Anyone',rep:'weeks',every:1,start:today(),days:[new Date().getDay()],mday:'',doneOn:''});msg='Added weekly on '+DN[new Date().getDay()]+'. Change it under More, Chores'}
   inp.value='';lastEv();toast(msg);inp.focus()};
+
+/* ---------- pop-ups: Add, and the menu under More ---------- */
+const openD=id=>{const d=$(id);if(!d.open)d.showModal();d.append($('#toast'))}; /* an open pop-up covers the page, so messages show inside it */
+const shut=()=>document.querySelectorAll('.sheet[open]').forEach(d=>d.close());
+document.querySelectorAll('.sheet').forEach(d=>{d.addEventListener('click',e=>{if(e.target==d)d.close()});
+  d.addEventListener('close',()=>{document.body.append($('#toast'));if(d.id=='addDlg'&&listening&&micMode!='req'){heard='';dict.stop().catch(()=>{})}})});
+A.shut=shut;
+A.addOpen=()=>{addKind=null;renderBar();openD('#addDlg');$('#addbar input[name=v]').focus()};
+A.menu=()=>{$('#menu').innerHTML=`<div class="menu">${MORE.map(([k,n,i])=>`<button data-a="more" data-k="${k}"${view=='more'&&more==k?' class="on" aria-current="page"':''}><span aria-hidden="true">${i}</span><span>${n}</span></button>`).join('')}</div>`+OTHER;openD('#menuDlg')};
 
 /* ---------- custom names ---------- */
 const TILE_DEF=[['sup','Supper'],['cal','Today'],['todo','To-dos'],['shop','Shop'],['food','Food'],['chore','Chores'],['school','School']];
@@ -730,9 +750,9 @@ const VIEWS=[['today','Today','<circle cx="12" cy="12" r="4"/><path d="M12 2v3M1
 const busy=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 let dirty=false;
 function render(force){if(!force&&busy()){dirty=true;return}dirty=false;
-  $('#nav').innerHTML=VIEWS.map(([k,n,i])=>`<a href="#${k}" class="${view==k?'on':''}"${view==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${esc(NM('tab.'+k,n))}</a>`).join('');
+  $('#nav').innerHTML=VIEWS.map(([k,n,i])=>`<a href="#${k}"${k=='more'?' data-a="menu" role="button" aria-haspopup="dialog"':''} class="${view==k?'on':''}"${view==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${esc(NM('tab.'+k,n))}</a>`).join('');
   $('#hday').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-  $('#htitle').textContent=view=='today'?NM('tab.home','Home'):NM('tab.'+view,VIEWS.find(v=>v[0]==view)[1]);
+  $('#htitle').textContent=view=='today'?NM('tab.home','Home'):view=='more'?MORE.find(m=>m[0]==more)[1]:NM('tab.'+view,VIEWS.find(v=>v[0]==view)[1]);
   $('#main').innerHTML=V[view]();lastEv();
   if(view=='today'||view=='calendar')autoG()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!busy())render()},60));
@@ -742,10 +762,10 @@ M2.addEventListener('submit',e=>{e.preventDefault();const f=F[e.target.dataset.f
 M2.addEventListener('change',e=>{const f=e.target.form;if(f&&f.dataset.f=='chore'&&e.target.name=='rep'){const r=e.target.value;f.querySelector('.rw').hidden=r!='weeks';f.querySelector('.rm').hidden=r!='months';f.querySelector('.rx').hidden=r=='once'}if(f&&f.dataset.f=='rot')F.rot(f);if(f&&f.dataset.f=='scanf'){saveMe({scan:f.scan.value});toast('Email scan: '+SCAN.find(s=>s[0]==f.scan.value)[1])}});
 
 M2.addEventListener('input',e=>{if(e.target.id!='qa')return;const v=e.target.value.trim(),p=parseQuick(v);$('#qap').textContent=v?(p.title||'…')+' · '+fmtD(p.date||today())+(p.time?' · '+fmtT(p.time):' · all day')+(p.repeat=='weekly'?' · every week':''):'Type what and when: "Dentist 1/8 10:30am" or "Practice every Mon 7pm".'});
-function go(){const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]==h)?h:'today';wk=0;addKind=null;renderBar();render(true);scrollTo(0,0)}
+function go(){const h=location.hash.slice(1),was=view;view=VIEWS.some(v=>v[0]==h)?h:'today';if(view!=was)shut();wk=0;if(!$('#addDlg').open){addKind=null;renderBar()}render(true);scrollTo(0,0)}
 addEventListener('hashchange',go);
 go();
-try{const sp=new URLSearchParams(location.search),st=[sp.get('title'),sp.get('text'),sp.get('url')].filter(Boolean).join(' ').trim();if(st){addKind='todo';renderBar();const i=$('#addbar input[name=v]');i.value=st.slice(0,200);i.focus();toast('Check it, then tap Add');history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
+try{const sp=new URLSearchParams(location.search),st=[sp.get('title'),sp.get('text'),sp.get('url')].filter(Boolean).join(' ').trim();if(st){A.addOpen();addKind='todo';renderBar();const i=$('#addbar input[name=v]');i.value=st.slice(0,200);i.focus();toast('Check it, then tap Add');history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
 }
 </script>
 </body></html>
